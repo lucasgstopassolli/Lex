@@ -1,0 +1,85 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-0);
+    color: var(--fg-0);
+    font-family: var(--font-ui);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    color-scheme: dark;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--lex-400);
+    outline-offset: 2px;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  code,
+  pre,
+  .font-mono-lex {
+    font-family: var(--font-mono);
+  }
+
+  .font-brand-lex {
+    font-family: var(--font-brand);
+  }
+}
+
+/* Fundo clean com gradiente muito sutil */
+.lex-backdrop {
+  background-color: var(--bg-0);
+  background-image: radial-gradient(
+    720px 260px at 50% -110px,
+    rgba(82, 91, 255, 0.12),
+    transparent 70%
+  );
+}
+
+/* Scrollbar discreta */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(165, 177, 255, 0.18);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(165, 177, 255, 0.34);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
