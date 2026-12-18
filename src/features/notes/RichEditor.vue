@@ -21,12 +21,13 @@ onMounted(() => {
 
   quill = new Quill(editorEl.value, {
     theme: 'snow',
-    placeholder: 'Escreva sua anotação aqui...',
+    placeholder: 'Comece a escrever suas ideias, checklists ou trechos de código...',
     modules: {
       toolbar: [
         [{ header: [1, 2, 3, false] }],
         ['bold', 'italic', 'underline', 'strike'],
-        [{ list: 'ordered' }, { list: 'bullet' }],
+        [{ list: 'check' }, { list: 'bullet' }, { list: 'ordered' }],
+        ['blockquote', 'code-block'],
         [{ color: [] }, { background: [] }],
         [{ align: [] }],
         ['link', 'clean'],
@@ -64,7 +65,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="lex-quill-wrapper flex flex-1 flex-col overflow-hidden rounded-[var(--radius-md)] border border-[var(--line-strong)] bg-[var(--bg-1)]">
+  <div class="lex-quill-wrapper flex min-h-0 flex-1 flex-col overflow-hidden">
     <div ref="editorEl" class="flex-1" />
   </div>
 </template>
@@ -72,24 +73,82 @@ onBeforeUnmount(() => {
 <style scoped>
 .lex-quill-wrapper :deep(.ql-toolbar.ql-snow) {
   border: none;
+  border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  background: var(--bg-2);
-  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.015);
+  padding: 8px 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
 }
 
 .lex-quill-wrapper :deep(.ql-container.ql-snow) {
   border: none;
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: 15px;
+  line-height: 1.75;
   color: var(--fg-0);
-  min-height: 320px;
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+}
+
+.lex-quill-wrapper :deep(.ql-editor) {
+  padding: 24px 32px 48px;
+  min-height: 100%;
+}
+
+.lex-quill-wrapper :deep(.ql-editor h1) {
+  font-size: 1.55em;
+  font-weight: 700;
+  margin-bottom: 0.5em;
+  letter-spacing: -0.02em;
+}
+
+.lex-quill-wrapper :deep(.ql-editor h2) {
+  font-size: 1.28em;
+  font-weight: 600;
+  margin-top: 1em;
+  margin-bottom: 0.4em;
+}
+
+.lex-quill-wrapper :deep(.ql-editor h3) {
+  font-size: 1.1em;
+  font-weight: 600;
+  margin-top: 0.8em;
+  margin-bottom: 0.35em;
+}
+
+.lex-quill-wrapper :deep(.ql-editor blockquote) {
+  border-left: 2px solid var(--lex-400);
+  padding-left: 14px;
+  margin: 12px 0;
+  color: var(--fg-1);
+}
+
+.lex-quill-wrapper :deep(.ql-editor pre.ql-syntax),
+.lex-quill-wrapper :deep(.ql-editor .ql-code-block-container) {
+  background: #05070d;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  color: #cbd5e1;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  padding: 12px 14px;
+  margin: 12px 0;
+}
+
+.lex-quill-wrapper :deep(.ql-editor a) {
+  color: var(--lex-300);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .lex-quill-wrapper :deep(.ql-editor.ql-blank::before) {
   color: var(--fg-3);
   font-style: normal;
+  left: 32px;
+  right: 32px;
 }
 
 .lex-quill-wrapper :deep(.ql-stroke) {
@@ -107,6 +166,7 @@ onBeforeUnmount(() => {
 .lex-quill-wrapper :deep(.ql-picker-options) {
   background: var(--bg-2);
   border-color: var(--line-strong);
+  border-radius: 0;
 }
 
 .lex-quill-wrapper :deep(button:hover .ql-stroke),

@@ -17,6 +17,27 @@ export async function createBackgroundTab(url: string): Promise<chrome.tabs.Tab 
 
 export async function openExtensionPage(path: string): Promise<chrome.tabs.Tab> {
   const url = chrome.runtime.getURL(path.replace(/^\/+/, ''));
+  const baseUrl = url.split('?')[0]?.split('#')[0] ?? url;
+  const candidates = await chrome.tabs.query({ url: [baseUrl, `${baseUrl}*`] });
+  const existingTabs = candidates.filter((t) => t.url === url);
+  const primary = existingTabs.find((t) => t.id !== undefined);
+
+  if (primary && primary.id !== undefined) {
+    // Close any extra duplicate tabs of this exact extension page
+    const extraIds = existingTabs
+      .filter((t) => t.id !== undefined && t.id !== primary.id)
+      .map((t) => t.id as number);
+    if (extraIds.length > 0) {
+      await chrome.tabs.remove(extraIds).catch(() => undefined);
+    }
+
+    if (primary.windowId !== undefined && chrome.windows?.update) {
+      await chrome.windows.update(primary.windowId, { focused: true }).catch(() => undefined);
+    }
+    const focused = await chrome.tabs.update(primary.id, { active: true });
+    return focused ?? primary;
+  }
+
   return chrome.tabs.create({ url, active: true });
 }
 

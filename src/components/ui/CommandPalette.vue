@@ -20,6 +20,7 @@ import {
   Wrench,
   StickyNote,
   Settings,
+  Orbit,
 } from 'lucide-vue-next';
 import { useUiStore } from '@/stores/ui';
 import { openExtensionPage } from '@/shared/chrome/tabs';
@@ -37,6 +38,7 @@ interface CommandItem {
   description: string;
   keywords: string;
   icon: typeof Home;
+  secret?: boolean;
   run: () => void;
 }
 
@@ -177,16 +179,26 @@ const commands: CommandItem[] = [
     icon: Settings,
     run: () => void router.push('/settings'),
   },
+  {
+    id: 'lex-orbit',
+    label: 'Lex Orbit — Simulação Vetorial',
+    description: 'Easter egg oculto em tela cheia',
+    keywords: 'orbit white hole easter egg jogo nave',
+    icon: Orbit,
+    secret: true,
+    run: () => void openExtensionPage('notes.html?view=orbit'),
+  },
 ];
 
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase();
-  if (!q) return commands;
+  if (!q) return commands.filter((c) => !c.secret);
   return commands.filter(
     (c) =>
-      c.label.toLowerCase().includes(q) ||
-      c.description.toLowerCase().includes(q) ||
-      c.keywords.includes(q),
+      (!c.secret || ['orbit', 'white hole', 'easter'].some((k) => k.startsWith(q) && q.length >= 3 || q.includes(k))) &&
+      (c.label.toLowerCase().includes(q) ||
+        c.description.toLowerCase().includes(q) ||
+        c.keywords.includes(q)),
   );
 });
 

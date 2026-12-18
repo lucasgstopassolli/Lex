@@ -2,10 +2,12 @@
 import { Globe, Search } from 'lucide-vue-next';
 import { useTabStore } from '@/stores/tab';
 import { useUiStore } from '@/stores/ui';
+import { createOrbitTapTrigger } from '@/features/orbit/secretTrigger';
 import Badge from './Badge.vue';
 
 const tabStore = useTabStore();
 const ui = useUiStore();
+const tapBrand = createOrbitTapTrigger();
 </script>
 
 <template>
@@ -43,7 +45,10 @@ const ui = useUiStore();
 
       <span class="h-4 w-px bg-[var(--line)]" aria-hidden="true" />
 
-      <span class="font-brand-lex select-none text-base font-bold tracking-[0.12em] uppercase text-[var(--fg-0)]">
+      <span
+        class="font-brand-lex select-none text-base font-bold tracking-[0.12em] uppercase text-[var(--fg-0)] cursor-default"
+        @click="tapBrand()"
+      >
         Lex
       </span>
     </div>

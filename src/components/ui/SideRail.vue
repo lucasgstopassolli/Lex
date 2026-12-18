@@ -4,9 +4,17 @@ import { useRoute, useRouter } from 'vue-router';
 import { Home, Globe, Palette, Code2, Wrench, StickyNote, Settings } from 'lucide-vue-next';
 import whiteHoleUrl from '@/assets/img/white-hole.svg';
 import { openExtensionPage } from '@/shared/chrome/tabs';
+import { createOrbitTapTrigger } from '@/features/orbit/secretTrigger';
 
 const route = useRoute();
 const router = useRouter();
+const tapLogo = createOrbitTapTrigger();
+
+function onLogoClick(): void {
+  if (!tapLogo()) {
+    void router.push('/');
+  }
+}
 
 const navItems = [
   { key: 'home', label: 'Início (1)', to: '/', match: (p: string) => p === '/', icon: Home },
@@ -58,7 +66,7 @@ function openNotes(): void {
         title="Lex — Início"
         aria-label="Ir para o início do Lex"
         class="flex h-[50px] w-full items-center justify-center border-b border-[var(--line)] transition-opacity hover:opacity-80 cursor-pointer"
-        @click="router.push('/')"
+        @click="onLogoClick"
       >
         <img :src="whiteHoleUrl" alt="Lex" class="h-8 w-8" />
       </button>

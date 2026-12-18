@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   deleteNoteById,
+  duplicateNoteById,
   filterNotes,
+  getNoteMetrics,
   importNotesFromJson,
   listNotes,
+  noteToMarkdown,
+  togglePinNoteById,
   upsertNote,
 } from '@/features/notes/notes.repo';
 
@@ -33,5 +37,38 @@ describe('notes.repo', () => {
     const notes = await importNotesFromJson(json);
     expect(notes).toHaveLength(1);
     expect(notes[0]?.content).not.toContain('<script>');
+  });
+
+  it('supports pinning, tags filtering, duplication, metrics and markdown export', async () => {
+    const { saved: first } = await upsertNote({
+      title: 'Deploy WP',
+      content: '<h2>Checklist</h2><p>Fazer backup completo</p>',
+      tags: ['#WordPress', 'deploy'],
+    });
+    const { saved: second } = await upsertNote({
+      title: 'Ideia',
+      content: '<p>Layout minimalista</p>',
+      tags: ['design'],
+    });
+
+    const pinnedList = await togglePinNoteById(first.id);
+    expect(pinnedList[0]?.id).toBe(first.id);
+    expect(filterNotes(pinnedList, '', { onlyPinned: true })).toHaveLength(1);
+    expect(filterNotes(pinnedList, '', { activeTag: 'wordpress' })).toHaveLength(1);
+
+    const { duplicated } = await duplicateNoteById(second.id);
+    expect(duplicated?.title).toBe('Ideia (cópia)');
+
+    const metrics = getNoteMetrics(first.content);
+    expect(metrics.words).toBeGreaterThanOrEqual(3);
+
+    const md = noteToMarkdown({
+      title: first.title,
+      content: '<h2>Checklist</h2><p>Fazer backup completo</p>',
+      tags: first.tags,
+    });
+    expect(md).toContain('# Deploy WP');
+    expect(md).toContain('#wordpress');
+    expect(md).toContain('## Checklist');
   });
 });

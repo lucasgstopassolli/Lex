@@ -1,4 +1,5 @@
 import { runMigrations, getStorageValue } from '@/shared/storage';
+import { openExtensionPage } from '@/shared/chrome/tabs';
 import { installPluginInWpAdmin, viewPluginInWpAdmin } from '@/features/wordpress/wp.service';
 import {
   deleteInstalledPlugin,
@@ -71,6 +72,12 @@ export default defineBackground(() => {
 
   chrome.runtime.onStartup.addListener(() => {
     void restoreDynamicScripts();
+  });
+
+  chrome.commands.onCommand.addListener((command) => {
+    if (command === 'open-notes') {
+      void openExtensionPage('notes.html');
+    }
   });
 
   chrome.runtime.onMessage.addListener(

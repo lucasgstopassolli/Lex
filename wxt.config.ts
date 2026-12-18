@@ -30,12 +30,12 @@ export default defineConfig({
     permissions: ['storage', 'activeTab', 'scripting', 'clipboardWrite'],
     host_permissions: ['<all_urls>'],
     commands: {
-      _execute_action: {
+      'open-notes': {
         suggested_key: {
           default: 'Ctrl+Shift+2',
           mac: 'Command+Shift+2',
         },
-        description: 'Abrir o Lex',
+        description: 'Abrir Lex Note',
       },
     },
     content_security_policy: {

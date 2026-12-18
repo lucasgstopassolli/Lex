@@ -11,6 +11,7 @@ import type { ShadowLayer } from '@/features/design/lib/shadow';
 import type { ClampConfig } from '@/features/design/lib/clamp';
 import type { GlassConfig } from '@/features/design/lib/glass';
 import type { UnitConversionInput } from '@/features/design/lib/units';
+import type { OrbitHighScore } from '@/features/orbit/orbit.engine';
 import { sanitizeHtml } from './sanitize';
 
 export interface SavedGradientState {
@@ -53,6 +54,8 @@ export interface StorageSchema {
   clampState: ClampConfig | null;
   glassState: GlassConfig | null;
   unitsState: UnitConversionInput | null;
+  orbitHighScores: OrbitHighScore[];
+  orbitMuted: boolean;
 }
 
 export const DEFAULT_STORAGE: StorageSchema = {
@@ -72,6 +75,8 @@ export const DEFAULT_STORAGE: StorageSchema = {
   clampState: null,
   glassState: null,
   unitsState: null,
+  orbitHighScores: [],
+  orbitMuted: false,
 };
 
 type StorageKey = keyof StorageSchema;

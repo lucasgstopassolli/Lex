@@ -12,6 +12,8 @@ export interface NoteItem {
   title: string;
   content: string; // HTML sanitizado via DOMPurify
   date: string; // ISO string
+  pinned?: boolean;
+  tags?: string[];
 }
 
 export interface WordPressDetectionResult {
