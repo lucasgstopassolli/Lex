@@ -141,4 +141,82 @@ export class OrbitSynth {
       osc.stop(t + 0.13);
     });
   }
+
+  /** Tom genérico com glissando opcional. */
+  public tone(
+    freq: number,
+    duration: number,
+    type: OscillatorType = 'square',
+    volume = 0.07,
+    slideTo?: number,
+    delay = 0,
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + duration);
+    gain.gain.setValueAtTime(volume, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + duration + 0.01);
+  }
+
+  public enemyShot(): void {
+    this.tone(320, 0.09, 'square', 0.04, 140);
+  }
+
+  public hurt(): void {
+    this.tone(180, 0.25, 'sawtooth', 0.12, 50);
+    this.explosion('medium');
+  }
+
+  public coin(): void {
+    this.tone(988, 0.06, 'square', 0.05);
+    this.tone(1319, 0.09, 'square', 0.05, undefined, 0.05);
+  }
+
+  public powerup(): void {
+    [440, 554, 659, 880].forEach((f, i) => this.tone(f, 0.08, 'triangle', 0.07, undefined, i * 0.05));
+  }
+
+  public buy(): void {
+    this.tone(660, 0.07, 'square', 0.06);
+    this.tone(880, 0.12, 'square', 0.06, undefined, 0.07);
+  }
+
+  public deny(): void {
+    this.tone(150, 0.18, 'square', 0.07, 90);
+  }
+
+  public nova(): void {
+    this.tone(90, 0.6, 'sawtooth', 0.14, 520);
+    this.explosion('large');
+  }
+
+  public bossRoar(): void {
+    this.tone(70, 0.9, 'sawtooth', 0.16, 38);
+    this.tone(110, 0.9, 'square', 0.07, 50, 0.05);
+  }
+
+  public bossDeath(): void {
+    for (let i = 0; i < 6; i++) {
+      this.tone(200 - i * 20, 0.35, 'sawtooth', 0.1, 40, i * 0.18);
+    }
+    this.explosion('large');
+  }
+
+  public dialogueTick(): void {
+    this.tone(620 + Math.random() * 120, 0.025, 'square', 0.02);
+  }
+
+  public waveStart(): void {
+    this.tone(330, 0.1, 'triangle', 0.06);
+    this.tone(495, 0.14, 'triangle', 0.06, undefined, 0.1);
+  }
 }
