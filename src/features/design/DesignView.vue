@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import SegmentedControl from '@/components/ui/SegmentedControl.vue';
-import ColorPicker from './ColorPicker.vue';
+import PagePalette from './PagePalette.vue';
 import ContrastChecker from './ContrastChecker.vue';
 import GradientGenerator from './GradientGenerator.vue';
 
@@ -12,7 +12,7 @@ const router = useRouter();
 const activeTab = computed(() => {
   if (route.path.endsWith('/contrast')) return 'contrast';
   if (route.path.endsWith('/gradient')) return 'gradient';
-  return 'picker';
+  return 'palette';
 });
 
 function switchTab(tab: string): void {
@@ -28,14 +28,14 @@ function switchTab(tab: string): void {
       <div>
         <h1 class="text-xl font-bold tracking-tight text-[var(--fg-0)]">Design &amp; CSS</h1>
         <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
-          Utilitários visuais para cores, contraste e gradientes
+          Paleta de cores da página, contraste WCAG e gradientes
         </p>
       </div>
 
       <SegmentedControl
         :model-value="activeTab"
         :options="[
-          { value: 'picker', label: 'Cores' },
+          { value: 'palette', label: 'Paleta' },
           { value: 'contrast', label: 'Contraste' },
           { value: 'gradient', label: 'Gradiente' },
         ]"
@@ -43,7 +43,7 @@ function switchTab(tab: string): void {
       />
     </div>
 
-    <ColorPicker v-if="activeTab === 'picker'" />
+    <PagePalette v-if="activeTab === 'palette'" />
     <ContrastChecker v-else-if="activeTab === 'contrast'" />
     <GradientGenerator v-else />
   </div>

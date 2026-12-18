@@ -1,10 +1,11 @@
-import { hexToRgb, type RgbColor } from './color';
+import { hexToRgb, hslToRgb, rgbToHex, rgbToHsl, type RgbColor } from './color';
 
 export const WCAG_THRESHOLDS = {
   NORMAL_AA: 4.5,
   NORMAL_AAA: 7.0,
   LARGE_AA: 3.0,
   LARGE_AAA: 4.5,
+  UI_AA: 3.0,
 } as const;
 
 export type WcagLevel = 'AAA' | 'AA' | 'FAIL';
@@ -14,6 +15,7 @@ export interface ContrastEvaluation {
   formattedRatio: string;
   normal: WcagLevel;
   large: WcagLevel;
+  ui: WcagLevel;
 }
 
 export function getRelativeLuminance({ r, g, b }: RgbColor): number {
@@ -53,10 +55,46 @@ export function evaluateContrast(bgHex: string, fgHex: string): ContrastEvaluati
         ? 'AA'
         : 'FAIL';
 
+  const ui: WcagLevel = ratio >= WCAG_THRESHOLDS.UI_AA ? 'AA' : 'FAIL';
+
   return {
     ratio,
     formattedRatio: `${ratio.toFixed(2)}:1`,
     normal,
     large,
+    ui,
   };
+}
+
+/**
+ * Adjusts foreground lightness (preserving hue & saturation) to find the closest
+ * accessible HEX color meeting targetRatio against bgHex.
+ */
+export function suggestAccessibleForeground(
+  bgHex: string,
+  fgHex: string,
+  targetRatio = WCAG_THRESHOLDS.NORMAL_AA,
+): string | null {
+  const bgRgb = hexToRgb(bgHex);
+  const fgRgb = hexToRgb(fgHex);
+  if (!bgRgb || !fgRgb) return null;
+
+  if (calculateContrastRatio(bgHex, fgHex) >= targetRatio) return null;
+
+  const fgHsl = rgbToHsl(fgRgb);
+  let bestHex: string | null = null;
+  let bestDistance = Infinity;
+
+  for (let l = 0; l <= 100; l++) {
+    const candidateHex = rgbToHex(hslToRgb({ h: fgHsl.h, s: fgHsl.s, l }));
+    if (calculateContrastRatio(bgHex, candidateHex) >= targetRatio) {
+      const dist = Math.abs(l - fgHsl.l);
+      if (dist < bestDistance) {
+        bestDistance = dist;
+        bestHex = candidateHex;
+      }
+    }
+  }
+
+  return bestHex;
 }

@@ -1,5 +1,26 @@
 import type { BibleVerse, NoteItem } from '@/types/models';
+import type {
+  GradientPosition,
+  GradientStop,
+  GradientType,
+  RadialShape,
+} from '@/features/design/lib/gradient';
 import { sanitizeHtml } from './sanitize';
+
+export interface SavedGradientState {
+  type: GradientType;
+  angle: number;
+  radialShape: RadialShape;
+  position: GradientPosition;
+  repeating: boolean;
+  exportFormat: 'css' | 'tailwind';
+  stops: GradientStop[];
+}
+
+export interface SavedContrastState {
+  bgColor: string;
+  fgColor: string;
+}
 
 export const CURRENT_SCHEMA_VERSION = 2;
 
@@ -12,6 +33,8 @@ export interface StorageSchema {
   authorizedWpOrigins: string[];
   enableAllWpAdmin: boolean;
   customWpLoginUrls: Record<string, string>;
+  gradientState: SavedGradientState | null;
+  contrastState: SavedContrastState | null;
 }
 
 export const DEFAULT_STORAGE: StorageSchema = {
@@ -23,6 +46,8 @@ export const DEFAULT_STORAGE: StorageSchema = {
   authorizedWpOrigins: [],
   enableAllWpAdmin: true,
   customWpLoginUrls: {},
+  gradientState: null,
+  contrastState: null,
 };
 
 type StorageKey = keyof StorageSchema;

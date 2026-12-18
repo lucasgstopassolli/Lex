@@ -53,7 +53,7 @@ function openNotes(): void {
         class="flex h-[50px] w-full items-center justify-center border-b border-[var(--line)] transition-opacity hover:opacity-80 cursor-pointer"
         @click="router.push('/')"
       >
-        <img :src="whiteHoleUrl" alt="Lex" class="h-6 w-6" />
+        <img :src="whiteHoleUrl" alt="Lex" class="h-8 w-8" />
       </button>
 
       <div class="flex w-full flex-col">

@@ -1,7 +1,35 @@
 import { runMigrations, getStorageValue } from '@/shared/storage';
+import { installPluginInWpAdmin, viewPluginInWpAdmin } from '@/features/wordpress/wp.service';
+import {
+  deleteInstalledPlugin,
+  toggleInstalledPlugin,
+} from '@/features/wordpress/installedPlugins.service';
 import type { ExtensionMessage, ExtensionMessageResponse } from '@/types/messages';
 
 const WP_ISLAND_SCRIPT_ID = 'lex-wp-admin-island';
+
+async function setActionBadge(text: string, color: string, clearAfterMs = 0): Promise<void> {
+  if (!chrome.action?.setBadgeText) return;
+  await chrome.action.setBadgeBackgroundColor({ color });
+  await chrome.action.setBadgeText({ text });
+  if (clearAfterMs > 0) {
+    setTimeout(() => {
+      void chrome.action.setBadgeText({ text: '' });
+    }, clearAfterMs);
+  }
+}
+
+async function runBackgroundTask<T extends { ok: boolean }>(task: () => Promise<T>): Promise<T> {
+  await setActionBadge('...', '#525bff');
+  try {
+    const result = await task();
+    await setActionBadge(result.ok ? '✓' : '!', result.ok ? '#34d399' : '#fb7185', 2600);
+    return result;
+  } catch (error) {
+    await setActionBadge('!', '#fb7185', 2600);
+    throw error;
+  }
+}
 
 async function syncWpIslandRegistration(matches: string[]): Promise<void> {
   if (!chrome.scripting?.registerContentScripts) return;
@@ -84,6 +112,43 @@ export default defineBackground(() => {
               error: error instanceof Error ? error.message : 'Failed to unregister script',
             }),
           );
+        return true;
+      }
+
+      // WordPress long-running operations execute in Service Worker so closing popup never aborts them
+      if (message.type === 'VIEW_WP_PLUGIN') {
+        void runBackgroundTask(() =>
+          viewPluginInWpAdmin(message.plugin, message.wpBase, message.tabId),
+        )
+          .then((res) =>
+            sendResponse(res.ok ? { ok: true } : { ok: false, errorKey: res.errorKey }),
+          )
+          .catch(() => sendResponse({ ok: false, errorKey: 'unexpectedError' }));
+        return true;
+      }
+
+      if (message.type === 'INSTALL_WP_PLUGIN') {
+        void runBackgroundTask(() =>
+          installPluginInWpAdmin(message.plugin, message.wpBase, message.tabId),
+        )
+          .then((res) =>
+            sendResponse(res.ok ? { ok: true } : { ok: false, errorKey: res.errorKey }),
+          )
+          .catch(() => sendResponse({ ok: false, errorKey: 'unexpectedError' }));
+        return true;
+      }
+
+      if (message.type === 'TOGGLE_WP_PLUGIN') {
+        void runBackgroundTask(async () => ({ ok: await toggleInstalledPlugin(message.plugin) }))
+          .then((res) => sendResponse(res))
+          .catch(() => sendResponse({ ok: false }));
+        return true;
+      }
+
+      if (message.type === 'DELETE_WP_PLUGIN') {
+        void runBackgroundTask(async () => ({ ok: await deleteInstalledPlugin(message.plugin) }))
+          .then((res) => sendResponse(res))
+          .catch(() => sendResponse({ ok: false }));
         return true;
       }
 

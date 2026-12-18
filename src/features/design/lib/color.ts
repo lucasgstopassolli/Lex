@@ -216,3 +216,50 @@ export function formatRgb(rgb: RgbColor): string {
 export function formatHsl(hsl: HslColor): string {
   return `hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)`;
 }
+
+/**
+ * Returns a clean human-readable approximate name for any RGB color
+ * (e.g. "White", "Black", "Indigo", "Emerald", "Slate").
+ */
+export function getApproximateColorName(rgb: RgbColor): string {
+  const { h, s, l } = rgbToHsl(rgb);
+
+  if (l >= 96) return 'White';
+  if (l <= 6) return 'Black';
+  if (s <= 10) {
+    if (l >= 80) return 'Light Gray';
+    if (l >= 55) return 'Gray';
+    if (l >= 28) return 'Slate';
+    return 'Charcoal';
+  }
+
+  const prefix = l >= 78 ? 'Light ' : l <= 22 ? 'Dark ' : '';
+
+  let base = 'Red';
+  if (h < 12 || h >= 348) base = 'Red';
+  else if (h < 32) base = 'Orange';
+  else if (h < 50) base = 'Amber';
+  else if (h < 68) base = 'Yellow';
+  else if (h < 95) base = 'Lime';
+  else if (h < 145) base = 'Green';
+  else if (h < 172) base = 'Emerald';
+  else if (h < 192) base = 'Cyan';
+  else if (h < 215) base = 'Sky';
+  else if (h < 238) base = 'Blue';
+  else if (h < 262) base = 'Indigo';
+  else if (h < 285) base = 'Violet';
+  else if (h < 312) base = 'Purple';
+  else if (h < 334) base = 'Pink';
+  else base = 'Rose';
+
+  return `${prefix}${base}`;
+}
+
+/**
+ * Generates 5 balanced lightness variations (tints & shades) for a given RGB color.
+ */
+export function generateColorShades(rgb: RgbColor): string[] {
+  const { h, s } = rgbToHsl(rgb);
+  const lightnessStops = [88, 72, 56, 38, 22];
+  return lightnessStops.map((l) => rgbToHex(hslToRgb({ h, s: Math.max(s, 8), l })));
+}

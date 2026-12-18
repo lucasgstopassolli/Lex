@@ -20,13 +20,9 @@ import { useTabStore } from '@/stores/tab';
 import { useSettingsStore } from '@/stores/settings';
 import { useUiStore } from '@/stores/ui';
 import { ensureSlash, getWordPressBaseUrl, parseHttpUrl } from '@/shared/url';
+import { sendRuntimeMessage } from '@/shared/chrome/messaging';
 import { WORDPRESS_LATEST_ZIP_URL } from './wp.service';
-import {
-  deleteInstalledPlugin,
-  fetchInstalledPlugins,
-  toggleInstalledPlugin,
-  type InstalledPlugin,
-} from './installedPlugins.service';
+import { fetchInstalledPlugins, type InstalledPlugin } from './installedPlugins.service';
 import {
   evaluateSiteHealth,
   fetchAdminAboutVersion,
@@ -231,8 +227,8 @@ async function handleReloadAll(): Promise<void> {
 async function handleTogglePlugin(plugin: InstalledPlugin): Promise<void> {
   busyPluginFile.value = plugin.pluginFile;
   try {
-    const ok = await toggleInstalledPlugin(plugin);
-    if (!ok) {
+    const res = await sendRuntimeMessage({ type: 'TOGGLE_WP_PLUGIN', plugin });
+    if (!res.ok) {
       ui.notify('pluginActionError');
       return;
     }
@@ -246,9 +242,9 @@ async function handleTogglePlugin(plugin: InstalledPlugin): Promise<void> {
 async function handleDeletePlugin(plugin: InstalledPlugin): Promise<void> {
   busyPluginFile.value = plugin.pluginFile;
   try {
-    const ok = await deleteInstalledPlugin(plugin);
+    const res = await sendRuntimeMessage({ type: 'DELETE_WP_PLUGIN', plugin });
     confirmDeleteFile.value = null;
-    if (!ok) {
+    if (!res.ok) {
       ui.notify('pluginActionError');
       return;
     }

@@ -172,11 +172,49 @@ export async function toggleInstalledPlugin(plugin: InstalledPlugin): Promise<bo
   }
 }
 
+/**
+ * Extracts action URL and hidden inputs from the WordPress delete confirmation form
+ * without requiring DOMParser (so it runs cleanly inside MV3 Service Workers too).
+ */
+function parseDeleteConfirmForm(
+  html: string,
+  fallbackUrl: string,
+): { postUrl: string; params: URLSearchParams } | null {
+  const formMatch = /<form\b([^>]*)method=["']post["']([^>]*)>([\s\S]*?)<\/form>/i.exec(html);
+  if (!formMatch) return null;
+
+  const formAttrs = `${formMatch[1] ?? ''} ${formMatch[2] ?? ''}`;
+  const formBody = formMatch[3] ?? '';
+  const actionMatch = /\baction=["']([^"']*)["']/i.exec(formAttrs);
+  const actionAttr = actionMatch?.[1]?.replace(/&amp;/g, '&') || fallbackUrl;
+
+  const params = new URLSearchParams();
+  const inputRegex = /<input\b([^>]+)>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = inputRegex.exec(formBody)) !== null) {
+    const attrs = match[1] ?? '';
+    const nameMatch = /\bname=["']([^"']+)["']/i.exec(attrs);
+    if (!nameMatch?.[1]) continue;
+    const typeMatch = /\btype=["']([^"']+)["']/i.exec(attrs);
+    const type = typeMatch?.[1]?.toLowerCase() ?? 'text';
+    if (type === 'submit' && nameMatch[1] !== 'submit') continue;
+    const valMatch = /\bvalue=["']([^"']*)["']/i.exec(attrs);
+    params.append(nameMatch[1], (valMatch?.[1] ?? '').replace(/&amp;/g, '&'));
+  }
+
+  if (!params.has('verify-delete')) params.set('verify-delete', '1');
+  if (!params.has('submit')) params.set('submit', 'Yes, delete these files');
+
+  return {
+    postUrl: new URL(actionAttr, fallbackUrl).href,
+    params,
+  };
+}
+
 export async function deleteInstalledPlugin(plugin: InstalledPlugin): Promise<boolean> {
   if (plugin.active || !plugin.deleteUrl) return false;
 
   try {
-    // 1. Fetch WordPress confirmation form to obtain its CSRF nonce
     const confirmRes = await fetch(plugin.deleteUrl, {
       method: 'GET',
       credentials: 'include',
@@ -184,32 +222,16 @@ export async function deleteInstalledPlugin(plugin: InstalledPlugin): Promise<bo
     if (!confirmRes.ok || confirmRes.url.includes('wp-login.php')) return false;
 
     const confirmHtml = await confirmRes.text();
-    const doc = new DOMParser().parseFromString(confirmHtml, 'text/html');
-    const form = doc.querySelector<HTMLFormElement>('form[method="post"]');
-    if (!form) return false;
+    const parsed = parseDeleteConfirmForm(confirmHtml, plugin.deleteUrl);
+    if (!parsed) return false;
 
-    const formData = new URLSearchParams();
-    form.querySelectorAll<HTMLInputElement>('input[name]').forEach((input) => {
-      if (input.type === 'submit' && input.name !== 'submit') return;
-      formData.append(input.name, input.value);
-    });
-    if (!formData.has('verify-delete')) {
-      formData.set('verify-delete', '1');
-    }
-    if (!formData.has('submit')) {
-      formData.set('submit', 'Yes, delete these files');
-    }
-
-    const actionAttr = form.getAttribute('action') || plugin.deleteUrl;
-    const postUrl = new URL(actionAttr, plugin.deleteUrl).href;
-
-    const deleteRes = await fetch(postUrl, {
+    const deleteRes = await fetch(parsed.postUrl, {
       method: 'POST',
       credentials: 'include',
       headers: {
         'content-type': 'application/x-www-form-urlencoded',
       },
-      body: formData.toString(),
+      body: parsed.params.toString(),
     });
 
     return deleteRes.ok && !deleteRes.url.includes('wp-login.php');

@@ -5,7 +5,8 @@ import { pluginsCatalog } from '@/data/plugins';
 import type { PluginCatalogItem } from '@/types/models';
 import { useTabStore } from '@/stores/tab';
 import { useUiStore } from '@/stores/ui';
-import { installPluginInWpAdmin, viewPluginInWpAdmin } from './wp.service';
+import { sendRuntimeMessage } from '@/shared/chrome/messaging';
+import type { AlertKey } from '@/i18n/pt-BR';
 import PluginCard from './PluginCard.vue';
 import BaseInput from '@/components/ui/BaseInput.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
@@ -29,24 +30,42 @@ const filteredPlugins = computed(() => {
 });
 
 async function handleInstall(plugin: PluginCatalogItem): Promise<void> {
+  if (!tabStore.context.tabId || !tabStore.context.wpBaseUrl) {
+    ui.notify('domainNotAvailable');
+    return;
+  }
   busySlug.value = plugin.slug;
   const dismiss = ui.notify('downloadPlugin');
   try {
-    const res = await installPluginInWpAdmin(plugin, tabStore.context.wpBaseUrl);
+    const res = await sendRuntimeMessage({
+      type: 'INSTALL_WP_PLUGIN',
+      tabId: tabStore.context.tabId,
+      wpBase: tabStore.context.wpBaseUrl,
+      plugin,
+    });
     dismiss();
-    if (!res.ok) ui.notify(res.errorKey);
+    if (!res.ok) ui.notify((res.errorKey as AlertKey) ?? 'unexpectedError');
   } finally {
     busySlug.value = null;
   }
 }
 
 async function handleView(plugin: PluginCatalogItem): Promise<void> {
+  if (!tabStore.context.tabId || !tabStore.context.wpBaseUrl) {
+    ui.notify('domainNotAvailable');
+    return;
+  }
   busySlug.value = plugin.slug;
   const dismiss = ui.notify('searchPlugin');
   try {
-    const res = await viewPluginInWpAdmin(plugin, tabStore.context.wpBaseUrl);
+    const res = await sendRuntimeMessage({
+      type: 'VIEW_WP_PLUGIN',
+      tabId: tabStore.context.tabId,
+      wpBase: tabStore.context.wpBaseUrl,
+      plugin,
+    });
     dismiss();
-    if (!res.ok) ui.notify(res.errorKey);
+    if (!res.ok) ui.notify((res.errorKey as AlertKey) ?? 'unexpectedError');
   } finally {
     busySlug.value = null;
   }

@@ -35,4 +35,9 @@
 - **Escolha:** Remover o formulário, serviço (`redirection.service.ts`), rota `/wordpress/redirection`, aba e mensagens do recurso de criação de Redirect 301.
 - **Motivo:** Recurso marcado como obsoleto pelo usuário.
 
+## D-10: Substituição do Color Picker / Conta-gotas por Paleta de Cores da Página
+- **Escolha:** Remover `ColorPicker.vue` e `color-eyedropper.ts` e substituir a aba **Design → Paleta** por um extrator automático da paleta de cores da página ativa (`getComputedStyle` de fundos, textos, bordas e SVGs).
+- **Motivo:** Solicitação explícita do usuário por um recurso mais confiável e direto para capturar a paleta completa de qualquer site.
+
+
 

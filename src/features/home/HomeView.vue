@@ -52,8 +52,8 @@ function openNotes(): void {
 
         <div class="border-b border-[var(--line)]">
           <ActionCard
-            title="Color Picker"
-            description="Seletor HSV com HEX, RGB e HSL"
+            title="Paleta da Página"
+            description="Extraia e copie todas as cores do site"
             @click="router.push('/design')"
           >
             <template #icon>

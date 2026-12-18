@@ -114,7 +114,7 @@ async function confirmDelete(): Promise<void> {
       class="flex h-16 items-center justify-between border-b border-[var(--line)] bg-[var(--bg-0)] px-8"
     >
       <div class="flex items-center gap-3">
-        <img :src="whiteHoleUrl" alt="Lex" class="h-7 w-7 opacity-90" />
+        <img :src="whiteHoleUrl" alt="Lex" class="h-8 w-8 opacity-90" />
         <div class="flex items-baseline gap-2.5">
           <span class="font-brand-lex text-lg font-bold tracking-[0.12em] uppercase text-[var(--fg-0)]">
             Lex

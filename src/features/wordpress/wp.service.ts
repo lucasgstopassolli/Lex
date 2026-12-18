@@ -105,26 +105,27 @@ export type PluginActionOutcome =
 export async function viewPluginInWpAdmin(
   plugin: PluginCatalogItem,
   knownWpBase?: string | null,
+  knownTabId?: number | null,
 ): Promise<PluginActionOutcome> {
   try {
     const wpBase = knownWpBase || (await resolveActiveWordPressBaseUrl());
     if (!wpBase) return { ok: false, errorKey: 'domainNotAvailable' };
 
-    const tab = await getActiveTab();
-    if (!tab?.id) return { ok: false, errorKey: 'noActiveTab' };
+    const tabId = knownTabId ?? (await getActiveTab())?.id;
+    if (!tabId) return { ok: false, errorKey: 'noActiveTab' };
 
     const pluginViewUrl = new URL(buildPluginSearchPath(plugin), wpBase).href;
 
-    await chrome.tabs.update(tab.id, { url: pluginViewUrl });
-    await waitForTabComplete(tab.id);
+    await chrome.tabs.update(tabId, { url: pluginViewUrl });
+    await waitForTabComplete(tabId);
 
     await chrome.scripting.insertCSS({
-      target: { tabId: tab.id },
+      target: { tabId },
       css: PULSE_CSS,
     });
 
     await executeInTab({
-      tabId: tab.id,
+      tabId,
       args: [plugin.wordpressSelector],
       func: (selector: string) => {
         const highlight = () => {
@@ -158,22 +159,23 @@ export async function viewPluginInWpAdmin(
 export async function installPluginInWpAdmin(
   plugin: PluginCatalogItem,
   knownWpBase?: string | null,
+  knownTabId?: number | null,
 ): Promise<PluginActionOutcome> {
   try {
     const wpBase = knownWpBase || (await resolveActiveWordPressBaseUrl());
     if (!wpBase) return { ok: false, errorKey: 'domainNotAvailable' };
 
-    const tab = await getActiveTab();
-    if (!tab?.id) return { ok: false, errorKey: 'noActiveTab' };
+    const tabId = knownTabId ?? (await getActiveTab())?.id;
+    if (!tabId) return { ok: false, errorKey: 'noActiveTab' };
 
     const pluginViewUrl = new URL(buildPluginSearchPath(plugin), wpBase).href;
     const installLinkSelector = `#the-list > div.plugin-card${plugin.wordpressSelector} > div.plugin-card-top > div.action-links > ul > li:nth-child(1) > a`;
 
-    await chrome.tabs.update(tab.id, { url: pluginViewUrl });
-    await waitForTabComplete(tab.id);
+    await chrome.tabs.update(tabId, { url: pluginViewUrl });
+    await waitForTabComplete(tabId);
 
     const lookup = await executeInTab<{ href?: string; error?: string }, [string]>({
-      tabId: tab.id,
+      tabId,
       args: [installLinkSelector],
       func: (selector: string) => {
         const el = document.querySelector(selector);
@@ -190,8 +192,8 @@ export async function installPluginInWpAdmin(
       return { ok: false, errorKey: 'invalidUrl' };
     }
 
-    await chrome.tabs.update(tab.id, { url: lookup.href });
-    await waitForTabComplete(tab.id);
+    await chrome.tabs.update(tabId, { url: lookup.href });
+    await waitForTabComplete(tabId);
 
     return { ok: true };
   } catch {
