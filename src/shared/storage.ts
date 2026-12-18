@@ -11,6 +11,7 @@ export interface StorageSchema {
   uiLastRoute: string;
   authorizedWpOrigins: string[];
   enableAllWpAdmin: boolean;
+  customWpLoginUrls: Record<string, string>;
 }
 
 export const DEFAULT_STORAGE: StorageSchema = {
@@ -21,6 +22,7 @@ export const DEFAULT_STORAGE: StorageSchema = {
   uiLastRoute: '/',
   authorizedWpOrigins: [],
   enableAllWpAdmin: true,
+  customWpLoginUrls: {},
 };
 
 type StorageKey = keyof StorageSchema;

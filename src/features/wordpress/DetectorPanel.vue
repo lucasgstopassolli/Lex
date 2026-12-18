@@ -37,6 +37,13 @@ import {
   type SiteHealthReport,
   type WordPressVersionInfo,
 } from './siteHealth.service';
+import {
+  clearCustomLoginUrl,
+  discoverWpAdminOrLoginUrl,
+  getSavedCustomLoginUrl,
+  saveCustomLoginUrl,
+  type LoginDiscoverySource,
+} from './wpLoginDiscovery.service';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import BaseInput from '@/components/ui/BaseInput.vue';
 import IconButton from '@/components/ui/IconButton.vue';
@@ -69,6 +76,10 @@ const busyPluginFile = ref<string | null>(null);
 const confirmDeleteFile = ref<string | null>(null);
 const findingsOpen = ref(true);
 const techDetailsOpen = ref(false);
+const discoveringAdmin = ref(false);
+const showCustomLoginForm = ref(false);
+const customLoginInput = ref('');
+const savedCustomLogin = ref<string | null>(null);
 
 const parsedTabUrl = computed(() => parseHttpUrl(tabStore.context.url));
 const wpBase = computed(() => tabStore.context.wpBaseUrl || getWordPressBaseUrl(parsedTabUrl.value));
@@ -148,6 +159,8 @@ async function loadOverview(): Promise<void> {
   mode.value = 'loading';
   errorMessage.value = '';
   homeDiag.value = null;
+  showCustomLoginForm.value = false;
+  savedCustomLogin.value = await getSavedCustomLoginUrl(wpBase.value);
 
   // Always diagnose from the real WordPress Home URL (never from wp-admin or inner pages)
   const [homeResult, pluginsResult] = await Promise.all([
@@ -250,9 +263,70 @@ function openExternal(url: string): void {
   void chrome.tabs.create({ url, active: true });
 }
 
-function openWpAdmin(subpath = 'plugins.php'): void {
+const SOURCE_LABELS: Record<LoginDiscoverySource, string> = {
+  saved: 'URL de login salva para este site',
+  default: 'wp-admin padrão',
+  redirect: 'URL de login descoberta via redirecionamento',
+  'home-html': 'URL de login encontrada no HTML da home',
+  'page-html': 'URL de login encontrada na página atual',
+  robots: 'Possível URL encontrada no robots.txt',
+  'not-found': '',
+};
+
+async function openWpAdmin(subpath = 'plugins.php'): Promise<void> {
   if (!wpBase.value) return;
-  openExternal(`${ensureSlash(wpBase.value)}wp-admin/${subpath}`);
+
+  // When already authenticated, open wp-admin directly
+  if (mode.value === 'ready') {
+    openExternal(`${ensureSlash(wpBase.value)}wp-admin/${subpath}`);
+    return;
+  }
+
+  discoveringAdmin.value = true;
+  try {
+    const result = await discoverWpAdminOrLoginUrl(wpBase.value, tabStore.context.tabId, subpath);
+    if (result.url) {
+      if (result.source !== 'default') {
+        savedCustomLogin.value = await getSavedCustomLoginUrl(wpBase.value);
+        ui.pushToast({
+          variant: 'info',
+          title: 'Login localizado',
+          message: SOURCE_LABELS[result.source],
+          durationMs: 2800,
+        });
+      }
+      openExternal(result.url);
+    } else {
+      showCustomLoginForm.value = true;
+      customLoginInput.value = '';
+    }
+  } finally {
+    discoveringAdmin.value = false;
+  }
+}
+
+async function handleSaveCustomLogin(): Promise<void> {
+  if (!wpBase.value) return;
+  const saved = await saveCustomLoginUrl(wpBase.value, customLoginInput.value);
+  if (!saved) {
+    ui.notify('invalidUrl');
+    return;
+  }
+  savedCustomLogin.value = saved;
+  showCustomLoginForm.value = false;
+  ui.pushToast({
+    variant: 'success',
+    title: 'URL de login salva',
+    message: 'O Lex lembrará automaticamente deste endereço.',
+    durationMs: 2400,
+  });
+  openExternal(saved);
+}
+
+async function handleClearCustomLogin(): Promise<void> {
+  if (!wpBase.value) return;
+  await clearCustomLoginUrl(wpBase.value);
+  savedCustomLogin.value = null;
 }
 
 function downloadLatestWp(): void {
@@ -471,10 +545,43 @@ watch(
                 }}
               </p>
             </div>
-            <BaseButton size="sm" variant="secondary" @click="openWpAdmin('plugins.php')">
-              <ExternalLink class="h-4 w-4" />
-              Abrir wp-admin
-            </BaseButton>
+            <div class="flex shrink-0 items-center gap-2">
+              <BaseButton
+                size="sm"
+                variant="secondary"
+                :loading="discoveringAdmin"
+                @click="openWpAdmin('plugins.php')"
+              >
+                <ExternalLink v-if="!discoveringAdmin" class="h-4 w-4" />
+                {{ savedCustomLogin ? 'Abrir login salvo' : 'Abrir wp-admin' }}
+              </BaseButton>
+              <IconButton
+                v-if="savedCustomLogin"
+                label="Esquecer URL de login salva"
+                variant="ghost"
+                size="sm"
+                @click="handleClearCustomLogin"
+              >
+                <Trash2 class="h-4 w-4" />
+              </IconButton>
+            </div>
+          </div>
+
+          <div v-if="showCustomLoginForm" class="space-y-2.5 bg-white/[0.02] p-4">
+            <p class="text-xs text-[var(--fg-2)]">
+              O <code class="font-mono-lex">/wp-admin</code> está oculto e nenhuma referência pública
+              foi encontrada. Informe o caminho ou URL de login uma vez para o Lex lembrar:
+            </p>
+            <div class="flex items-end gap-2.5">
+              <BaseInput
+                v-model="customLoginInput"
+                aria-label="URL customizada de login"
+                placeholder="ex: /acesso ou https://site.com/meu-login"
+                mono
+                @keyup.enter="handleSaveCustomLogin"
+              />
+              <BaseButton size="lg" @click="handleSaveCustomLogin">Salvar e abrir</BaseButton>
+            </div>
           </div>
 
           <div v-if="publicSlugs.length > 0" class="p-4">
