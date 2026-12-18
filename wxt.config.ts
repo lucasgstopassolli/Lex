@@ -28,8 +28,7 @@ export default defineConfig({
       },
     },
     permissions: ['storage', 'activeTab', 'scripting', 'clipboardWrite'],
-    host_permissions: ['https://bolls.life/*', 'https://bible-api.com/*'],
-    optional_host_permissions: ['<all_urls>'],
+    host_permissions: ['<all_urls>'],
     commands: {
       _execute_action: {
         suggested_key: {

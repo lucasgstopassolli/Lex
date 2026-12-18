@@ -276,25 +276,51 @@ export function evaluateSiteHealth(input: SiteHealthInput): SiteHealthReport {
   };
 }
 
+const WP_CORE_ASSET_PATTERNS = [
+  /load-styles\.php/i,
+  /load-scripts\.php/i,
+  /\/wp-admin\/css\//i,
+  /\/wp-admin\/js\//i,
+  /\/wp-includes\/css\/dist\/block-library\//i,
+  /\/wp-includes\/css\/dashicons/i,
+  /\/wp-includes\/css\/classic-themes/i,
+  /\/wp-includes\/css\/admin-bar/i,
+  /\/wp-includes\/js\/wp-emoji-release/i,
+  /\/wp-includes\/js\/wp-embed/i,
+];
+
+const WP_VERSION_REGEX = /^([4-9]\.[0-9]+(?:\.[0-9]+)?)(?:-[a-z0-9.]+)?$/i;
+
+export function extractWpCoreVersionFromAssets(doc: Document): string | null {
+  const elements = doc.querySelectorAll('link[href], script[src]');
+  for (const el of Array.from(elements)) {
+    const raw = el.getAttribute('href') || el.getAttribute('src') || '';
+    if (!raw) continue;
+    if (!WP_CORE_ASSET_PATTERNS.some((re) => re.test(raw))) continue;
+
+    const verMatch = /[?&]ver=([^&#]+)/i.exec(raw);
+    const candidate = verMatch?.[1]?.trim();
+    if (candidate && WP_VERSION_REGEX.test(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 export function parseWpVersionFromAdminHtml(html: string): {
   current: string | null;
   latest: string | null;
   updateAvailable: boolean;
 } {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const footerText = doc.querySelector('#footer-upgrade')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const footerText =
+    doc.querySelector('#footer-upgrade')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
   let current: string | null = null;
   let latest: string | null = null;
   let updateAvailable = false;
 
-  // Footer when up-to-date: "Versão 6.7.1" or "Version 6.7.1"
-  const currentMatch = /(?:Vers[aã]o|Version)\s+([0-9]+\.[0-9]+(?:\.[0-9]+)?)/i.exec(footerText);
-  if (currentMatch?.[1]) {
-    current = currentMatch[1];
-  }
-
-  // Footer when update available: "Obtenha a versão 6.7.2" or "Get Version 6.7.2"
+  // 1. Footer when update available: "Obtenha a versão 6.7.2" or "Get Version 6.7.2"
   const upgradeMatch =
     /(?:Obtenha a vers[aã]o|Baixar vers[aã]o|Get Version)\s+([0-9]+\.[0-9]+(?:\.[0-9]+)?)/i.exec(
       footerText,
@@ -302,19 +328,15 @@ export function parseWpVersionFromAdminHtml(html: string): {
   if (upgradeMatch?.[1]) {
     latest = upgradeMatch[1];
     updateAvailable = true;
-    current = null;
+  } else {
+    // Footer when up-to-date: "Versão 6.7.1" or "Version 6.7.1"
+    const currentMatch = /(?:Vers[aã]o|Version)\s+([0-9]+\.[0-9]+(?:\.[0-9]+)?)/i.exec(footerText);
+    if (currentMatch?.[1]) {
+      current = currentMatch[1];
+    }
   }
 
-  // Also check update-core.php body for current/latest version if present
-  const bodyText = doc.body?.textContent ?? '';
-  if (!current) {
-    const bodyCurrent =
-      /(?:Vers[aã]o atual|Current version|voc[eê] est[aá] usando a vers[aã]o|WordPress)\s+([0-9]+\.[0-9]+(?:\.[0-9]+)?)/i.exec(
-        bodyText,
-      );
-    if (bodyCurrent?.[1]) current = bodyCurrent[1];
-  }
-
+  // 2. Update nag banner
   if (doc.querySelector('.update-nag a[href*="update-core.php"]')) {
     updateAvailable = true;
     const nagText = doc.querySelector('.update-nag')?.textContent ?? '';
@@ -322,7 +344,80 @@ export function parseWpVersionFromAdminHtml(html: string): {
     if (nagVersion?.[1]) latest = nagVersion[1];
   }
 
+  // 3. Core admin/includes asset ?ver= (works even if footer is hidden or replaced by upgrade link)
+  if (!current) {
+    current = extractWpCoreVersionFromAssets(doc);
+  }
+
+  // 4. About / Update-Core page headings & badges
+  if (!current) {
+    const headerText =
+      doc.querySelector('.about__header-title, .about__header-badge, .about__header-text, h1')
+        ?.textContent ?? '';
+    const headerMatch = /WordPress\s+([0-9]+\.[0-9]+(?:\.[0-9]+)?)/i.exec(headerText);
+    if (headerMatch?.[1]) {
+      current = headerMatch[1];
+    }
+  }
+
+  if (!current) {
+    const bodyText = doc.body?.textContent ?? '';
+    const bodyCurrent =
+      /(?:Vers[aã]o atual|Current version|voc[eê] est[aá] usando a vers[aã]o)\s*:?\s*([0-9]+\.[0-9]+(?:\.[0-9]+)?)/i.exec(
+        bodyText,
+      );
+    if (bodyCurrent?.[1]) current = bodyCurrent[1];
+  }
+
   return { current, latest, updateAvailable };
+}
+
+export function parseWpVersionFromFeedOrReadme(text: string): string | null {
+  // RSS feed: <generator>https://wordpress.org/?v=6.7.1</generator>
+  const feedMatch = /wordpress\.org\/\?v=([4-9]\.[0-9]+(?:\.[0-9]+)?)/i.exec(text);
+  if (feedMatch?.[1]) return feedMatch[1];
+
+  // readme.html: Version 6.7.1 / Versão 6.7.1
+  const readmeMatch = /(?:Version|Vers[aã]o)\s+([4-9]\.[0-9]+(?:\.[0-9]+)?)/i.exec(text);
+  if (readmeMatch?.[1]) return readmeMatch[1];
+
+  return null;
+}
+
+export async function fetchAdminAboutVersion(wpBase: string): Promise<string | null> {
+  if (!wpBase) return null;
+  try {
+    const res = await fetch(`${ensureSlash(wpBase)}wp-admin/about.php`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (!res.ok || res.url.includes('wp-login.php')) return null;
+    const parsed = parseWpVersionFromAdminHtml(await res.text());
+    return parsed.current;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchPublicFallbackVersion(wpBase: string): Promise<string | null> {
+  if (!wpBase) return null;
+  const base = ensureSlash(wpBase);
+
+  for (const path of ['feed/', 'readme.html']) {
+    try {
+      const res = await fetch(`${base}${path}`, {
+        method: 'GET',
+        credentials: 'omit',
+      });
+      if (!res.ok) continue;
+      const version = parseWpVersionFromFeedOrReadme(await res.text());
+      if (version) return version;
+    } catch {
+      // try next source
+    }
+  }
+
+  return null;
 }
 
 export interface HomeDiagnostics {
@@ -345,6 +440,7 @@ export function parseHomeHtmlDiagnostics(html: string, finalUrl: string): HomeDi
   const versionMatch = metaEl?.content
     ? /WordPress\s+([0-9]+\.[0-9]+(?:\.[0-9]+)?)/i.exec(metaEl.content)
     : null;
+  const assetVersion = extractWpCoreVersionFromAssets(doc);
 
   const api = Boolean(doc.querySelector('link[rel="https://api.w.org/"]'));
 
@@ -375,7 +471,7 @@ export function parseHomeHtmlDiagnostics(html: string, finalUrl: string): HomeDi
     api,
     dir,
     exposedInMeta: Boolean(metaEl),
-    version: versionMatch?.[1] ?? null,
+    version: versionMatch?.[1] ?? assetVersion,
     publicPluginSlugs: Array.from(slugs).sort(),
   };
 }

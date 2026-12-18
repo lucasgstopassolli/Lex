@@ -20,24 +20,6 @@ export const alerts = {
     message: 'Cole em: JavaScript antes do </body>.',
     durationMs: 2600,
   },
-  waitRedirect: {
-    variant: 'loading',
-    title: 'Aguarde!',
-    message: 'Redirect sendo realizado...',
-    durationMs: 0,
-  },
-  redirectSuccess: {
-    variant: 'success',
-    title: 'Redirect 301 criado!',
-    message: 'A página do Redirection foi atualizada.',
-    durationMs: 3000,
-  },
-  redirectError: {
-    variant: 'error',
-    title: 'Erro ao criar redirect',
-    message: 'Verifique se você está autenticado no wp-admin.',
-    durationMs: 4000,
-  },
   searchPlugin: {
     variant: 'loading',
     title: 'Aguarde!',
@@ -114,12 +96,6 @@ export const alerts = {
     title: 'URL inválida',
     message: 'Verifique o link retornado e tente novamente.',
     durationMs: 4000,
-  },
-  fillBothRedirectFields: {
-    variant: 'error',
-    title: 'Campos obrigatórios',
-    message: 'Preencha URL de origem e destino.',
-    durationMs: 3000,
   },
   codeCopyError: {
     variant: 'error',

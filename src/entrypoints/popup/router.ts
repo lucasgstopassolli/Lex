@@ -12,7 +12,6 @@ export const router = createRouter({
     { path: '/', name: 'home', component: HomeView },
     { path: '/wordpress', name: 'wp-overview', component: WordPressView },
     { path: '/wordpress/plugins', name: 'wp-plugins', component: WordPressView },
-    { path: '/wordpress/redirection', name: 'wp-redirection', component: WordPressView },
     { path: '/design', name: 'design-picker', component: DesignView },
     { path: '/design/contrast', name: 'design-contrast', component: DesignView },
     { path: '/design/gradient', name: 'design-gradient', component: DesignView },

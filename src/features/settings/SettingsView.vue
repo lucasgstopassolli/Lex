@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { Download, Upload, Trash2, ShieldCheck, Globe } from 'lucide-vue-next';
+import { Download, Upload, Trash2, Sparkles } from 'lucide-vue-next';
 import { useSettingsStore } from '@/stores/settings';
 import { useNotesStore } from '@/stores/notes';
 import { useFavoritesStore } from '@/stores/favorites';
 import { useUiStore } from '@/stores/ui';
 import { clearAllStorage } from '@/shared/storage';
 import BaseButton from '@/components/ui/BaseButton.vue';
-import IconButton from '@/components/ui/IconButton.vue';
 import SwitchToggle from '@/components/ui/SwitchToggle.vue';
 
 const settings = useSettingsStore();
@@ -24,12 +23,7 @@ onMounted(async () => {
 });
 
 async function toggleAllWpAdmin(next: boolean): Promise<void> {
-  const ok = await settings.setEnableAllWpAdmin(next);
-  if (!ok) {
-    ui.notify('permissionDenied');
-  } else if (next) {
-    ui.notify('permissionGranted');
-  }
+  await settings.setEnableAllWpAdmin(next);
 }
 
 function handleExportNotes(): void {
@@ -77,7 +71,7 @@ async function handleClearStorage(): Promise<void> {
     <div>
       <h1 class="text-xl font-bold tracking-tight text-[var(--fg-0)]">Configurações</h1>
       <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
-        Backup de notas, permissões do WordPress e dados locais
+        Backup de notas, Tool Island no WordPress e dados locais
       </p>
     </div>
 
@@ -110,51 +104,23 @@ async function handleClearStorage(): Promise<void> {
         </div>
       </section>
 
-      <section class="space-y-3.5 p-4">
-        <div class="flex items-center justify-between gap-4">
-          <div>
-            <div class="flex items-center gap-2">
-              <ShieldCheck class="h-5 w-5 text-[var(--lex-300)]" />
-              <h2 class="text-base font-semibold text-[var(--fg-0)]">
-                Tool Island em todos os wp-admin
-              </h2>
-            </div>
-            <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
-              Solicita permissão opcional global para ativar o Tool Island em qualquer
-              <code class="font-mono-lex">wp-admin/edit.php</code>.
-            </p>
+      <section class="flex items-center justify-between gap-4 p-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <Sparkles class="h-5 w-5 text-[var(--lex-300)]" />
+            <h2 class="text-base font-semibold text-[var(--fg-0)]">Tool Island no wp-admin</h2>
           </div>
-
-          <SwitchToggle
-            :model-value="settings.enableAllWpAdmin"
-            label="Ativar Tool Island em todos os wp-admin"
-            @update:model-value="toggleAllWpAdmin"
-          />
+          <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
+            Exibe a barra flutuante de ações em massa automaticamente em qualquer
+            <code class="font-mono-lex">wp-admin/edit.php</code>.
+          </p>
         </div>
 
-        <div
-          v-if="settings.authorizedWpOrigins.length > 0"
-          class="divide-y divide-[var(--line-subtle)] border-t border-[var(--line)] pt-2"
-        >
-          <div
-            v-for="origin in settings.authorizedWpOrigins"
-            :key="origin"
-            class="flex items-center justify-between py-2"
-          >
-            <div class="flex items-center gap-2.5 font-mono-lex text-[13px] text-[var(--fg-1)]">
-              <Globe class="h-4 w-4 text-[var(--lex-300)]" />
-              <span>{{ origin }}</span>
-            </div>
-            <IconButton
-              label="Revogar acesso do site"
-              variant="danger"
-              size="sm"
-              @click="settings.revokeOrigin(origin)"
-            >
-              <Trash2 class="h-4 w-4" />
-            </IconButton>
-          </div>
-        </div>
+        <SwitchToggle
+          :model-value="settings.enableAllWpAdmin"
+          label="Ativar Tool Island no wp-admin"
+          @update:model-value="toggleAllWpAdmin"
+        />
       </section>
 
       <section class="flex items-center justify-between gap-4 p-4">

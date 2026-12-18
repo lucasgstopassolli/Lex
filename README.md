@@ -10,9 +10,9 @@
 
 - **Início:** versículo bíblico aleatório (Almeida ARA via `bible-api.com`), cópia rápida, link para capítulo completo, favoritos em painel lateral e atalhos rápidos.
 - **WordPress:**
-  - Detector em 3 camadas (Meta Generator, REST API link e diretórios `/wp-content/` ou `/wp-includes/`) + download do `latest.zip`.
+  - Painel de **Gerenciamento & Saúde** com análise de criticidade na home pública, versão do WordPress e gerenciamento completo de plugins instalados (Ativar/Desativar, Atualizar e Excluir).
+  - Suporte automático a instalações WordPress em subdiretórios (ex.: `/blog/`).
   - Catálogo curado de **15 plugins essenciais** com filtro local, **Ver** (destaca com animação *pulse* no `wp-admin`) e **Instalar**.
-  - Criador de **Redirect 301** integrado à REST API do plugin *Redirection* (`x-wp-nonce`).
   - **Tool Island** em `wp-admin/edit.php` (isolado em Shadow DOM) com *Editar todos*, *Ver todos* e *Ver selecionados*.
 - **Design & CSS:** Color Picker HSV (HEX ⇄ RGB ⇄ HSL com suporte a teclado), Contrast Checker WCAG 2.1 (AA/AAA) e Gerador de Gradientes CSS (linear/radial).
 - **Ferramentas:** Gerador de snippet de validação de e-mail corporativo e **Design Mode** (`document.designMode`) na aba ativa.

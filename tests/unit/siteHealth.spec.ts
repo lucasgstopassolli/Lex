@@ -3,6 +3,7 @@ import {
   evaluateSiteHealth,
   parseHomeHtmlDiagnostics,
   parseWpVersionFromAdminHtml,
+  parseWpVersionFromFeedOrReadme,
 } from '@/features/wordpress/siteHealth.service';
 import type { InstalledPlugin } from '@/features/wordpress/installedPlugins.service';
 
@@ -107,5 +108,35 @@ describe('siteHealth.service', () => {
     expect(diag.exposedInMeta).toBe(true);
     expect(diag.version).toBe('6.6.2');
     expect(diag.publicPluginSlugs).toEqual(['elementor', 'seo-by-rank-math']);
+  });
+
+  it('extracts WP version from core admin/home assets and RSS feed when footer/meta are hidden', () => {
+    const hiddenFooterAdmin = `
+      <html>
+        <head>
+          <link rel="stylesheet" href="/wp-admin/load-styles.php?c=0&dir=ltr&load=common&ver=6.7.1" />
+        </head>
+        <body><p id="footer-upgrade"></p></body>
+      </html>
+    `;
+    expect(parseWpVersionFromAdminHtml(hiddenFooterAdmin).current).toBe('6.7.1');
+
+    const hiddenMetaHome = `
+      <html>
+        <head>
+          <link rel="stylesheet" href="https://site.com/wp-includes/css/dist/block-library/style.min.css?ver=6.6.1" />
+        </head>
+        <body></body>
+      </html>
+    `;
+    const homeDiag = parseHomeHtmlDiagnostics(hiddenMetaHome, 'https://site.com/');
+    expect(homeDiag.exposedInMeta).toBe(false);
+    expect(homeDiag.version).toBe('6.6.1');
+
+    expect(
+      parseWpVersionFromFeedOrReadme(
+        '<rss><channel><generator>https://wordpress.org/?v=6.5.5</generator></channel></rss>',
+      ),
+    ).toBe('6.5.5');
   });
 });

@@ -15,25 +15,23 @@ import {
   Search,
   Trash2,
   ArrowUpCircle,
-  Lock,
 } from 'lucide-vue-next';
 import { useTabStore } from '@/stores/tab';
 import { useSettingsStore } from '@/stores/settings';
 import { useUiStore } from '@/stores/ui';
 import { ensureSlash, getWordPressBaseUrl, parseHttpUrl } from '@/shared/url';
-import { hasHostPermission } from '@/shared/chrome/permissions';
 import { WORDPRESS_LATEST_ZIP_URL } from './wp.service';
 import {
   deleteInstalledPlugin,
-  detectPublicPluginSlugs,
   fetchInstalledPlugins,
   toggleInstalledPlugin,
   type InstalledPlugin,
 } from './installedPlugins.service';
 import {
   evaluateSiteHealth,
+  fetchAdminAboutVersion,
   fetchHomeDiagnostics,
-  inspectPublicWpVersion,
+  fetchPublicFallbackVersion,
   parseWpVersionFromAdminHtml,
   type HomeDiagnostics,
   type SiteHealthReport,
@@ -50,7 +48,7 @@ const tabStore = useTabStore();
 const settings = useSettingsStore();
 const ui = useUiStore();
 
-type PanelMode = 'idle' | 'loading' | 'not-wp' | 'needs-permission' | 'unauthenticated' | 'ready' | 'error';
+type PanelMode = 'idle' | 'loading' | 'not-wp' | 'unauthenticated' | 'ready' | 'error';
 type PluginFilter = 'all' | 'active' | 'inactive' | 'updates';
 
 const mode = ref<PanelMode>('idle');
@@ -80,11 +78,7 @@ const wpBaseDisplay = computed(() => {
   return parsed.pathname === '/' ? parsed.hostname : `${parsed.hostname}${parsed.pathname}`;
 });
 
-const isOriginAuthorized = computed(() => {
-  if (settings.enableAllWpAdmin) return true;
-  if (!tabStore.context.origin) return false;
-  return settings.authorizedWpOrigins.includes(tabStore.context.origin);
-});
+const isToolIslandEnabled = computed(() => settings.enableAllWpAdmin);
 
 const healthReport = computed<SiteHealthReport>(() =>
   evaluateSiteHealth({
@@ -155,30 +149,6 @@ async function loadOverview(): Promise<void> {
   errorMessage.value = '';
   homeDiag.value = null;
 
-  const permitted = await hasHostPermission(url.origin);
-
-  if (!permitted) {
-    // Without host permission yet, fall back to passive DOM inspection of active tab
-    const [publicMeta, detectedSlugs] = await Promise.all([
-      inspectPublicWpVersion(tabStore.context.tabId).catch(() => ({
-        version: null,
-        exposedInMeta: false,
-      })),
-      detectPublicPluginSlugs(tabStore.context.tabId).catch(() => []),
-    ]);
-
-    publicSlugs.value = detectedSlugs;
-    wpVersion.value = {
-      current: publicMeta.version,
-      latest: null,
-      updateAvailable: false,
-      exposedInMeta: publicMeta.exposedInMeta,
-    };
-    plugins.value = [];
-    mode.value = 'needs-permission';
-    return;
-  }
-
   // Always diagnose from the real WordPress Home URL (never from wp-admin or inner pages)
   const [homeResult, pluginsResult] = await Promise.all([
     fetchHomeDiagnostics(wpBase.value),
@@ -187,42 +157,57 @@ async function loadOverview(): Promise<void> {
 
   homeDiag.value = homeResult;
   publicSlugs.value = homeResult?.publicPluginSlugs ?? [];
-  wpVersion.value = {
-    current: homeResult?.version ?? null,
-    latest: null,
-    updateAvailable: false,
-    exposedInMeta: homeResult?.exposedInMeta ?? false,
-  };
+
+  let detectedCurrent: string | null = homeResult?.version ?? null;
+  let detectedLatest: string | null = null;
+  let updateAvailable = false;
 
   if (pluginsResult.status === 'ok') {
     plugins.value = pluginsResult.plugins;
     if (pluginsResult.rawHtml) {
       const adminVer = parseWpVersionFromAdminHtml(pluginsResult.rawHtml);
-      wpVersion.value = {
-        current: adminVer.current ?? homeResult?.version ?? null,
-        latest: adminVer.latest,
-        updateAvailable: adminVer.updateAvailable,
-        exposedInMeta: homeResult?.exposedInMeta ?? false,
-      };
+      detectedCurrent = adminVer.current ?? detectedCurrent;
+      detectedLatest = adminVer.latest;
+      updateAvailable = adminVer.updateAvailable;
     }
+
+    // Fallback when logged in and plugins.php hides footer/ver: fetch wp-admin/about.php
+    if (!detectedCurrent) {
+      detectedCurrent = await fetchAdminAboutVersion(wpBase.value);
+    }
+
+    wpVersion.value = {
+      current: detectedCurrent,
+      latest: detectedLatest,
+      updateAvailable,
+      exposedInMeta: homeResult?.exposedInMeta ?? false,
+    };
     mode.value = 'ready';
-  } else if (pluginsResult.status === 'unauthenticated') {
-    plugins.value = [];
-    mode.value = 'unauthenticated';
   } else {
+    // Not logged in (or error): try public /feed/ and /readme.html if version still unknown
+    if (!detectedCurrent) {
+      detectedCurrent = await fetchPublicFallbackVersion(wpBase.value);
+    }
+
+    wpVersion.value = {
+      current: detectedCurrent,
+      latest: null,
+      updateAvailable: false,
+      exposedInMeta: homeResult?.exposedInMeta ?? false,
+    };
     plugins.value = [];
-    errorMessage.value = pluginsResult.message;
-    mode.value = 'error';
+
+    if (pluginsResult.status === 'unauthenticated') {
+      mode.value = 'unauthenticated';
+    } else {
+      errorMessage.value = pluginsResult.message;
+      mode.value = 'error';
+    }
   }
 }
 
-async function authorizeCurrentSite(): Promise<void> {
-  if (!tabStore.context.origin) return;
-  const granted = await settings.authorizeOrigin(tabStore.context.origin);
-  ui.notify(granted ? 'permissionGranted' : 'permissionDenied');
-  if (granted) {
-    await loadOverview();
-  }
+async function enableToolIsland(): Promise<void> {
+  await settings.setEnableAllWpAdmin(true);
 }
 
 async function handleReloadAll(): Promise<void> {
@@ -467,30 +452,8 @@ watch(
 
       <!-- Bloco 2: Gerenciamento de Plugins Instalados -->
       <div class="draft-frame">
-        <!-- Precisa autorizar origem -->
-        <div
-          v-if="mode === 'needs-permission'"
-          class="flex items-center justify-between gap-4 p-4"
-        >
-          <div class="flex items-start gap-3">
-            <Lock class="mt-0.5 h-5 w-5 shrink-0 text-[var(--warn)]" />
-            <div>
-              <h3 class="text-sm font-semibold text-[var(--fg-0)]">
-                Autorize acesso para gerenciar plugins
-              </h3>
-              <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
-                Permite consultar o <code class="font-mono-lex">wp-admin</code> com sua sessão para
-                listar versões, atualizações e ativar/desativar plugins.
-              </p>
-            </div>
-          </div>
-          <BaseButton size="sm" @click="authorizeCurrentSite">
-            Autorizar {{ tabStore.context.hostname }}
-          </BaseButton>
-        </div>
-
         <!-- Não autenticado no wp-admin -->
-        <div v-else-if="mode === 'unauthenticated' || mode === 'error'" class="divide-y divide-[var(--line)]">
+        <div v-if="mode === 'unauthenticated' || mode === 'error'" class="divide-y divide-[var(--line)]">
           <div class="flex items-center justify-between gap-4 p-4">
             <div>
               <h3 class="text-sm font-semibold text-[var(--fg-0)]">
@@ -678,11 +641,11 @@ watch(
               </div>
               <p class="truncate text-xs text-[var(--fg-2)]">Ações em massa no edit.php</p>
             </div>
-            <span v-if="isOriginAuthorized" class="flex items-center gap-1 text-xs text-[var(--ok)]">
+            <span v-if="isToolIslandEnabled" class="flex items-center gap-1 text-xs text-[var(--ok)]">
               <ShieldCheck class="h-4 w-4" />
               Ativo
             </span>
-            <BaseButton v-else size="sm" variant="secondary" @click="authorizeCurrentSite">
+            <BaseButton v-else size="sm" variant="secondary" @click="enableToolIsland">
               Ativar
             </BaseButton>
           </div>

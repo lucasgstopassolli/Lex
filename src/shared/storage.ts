@@ -20,7 +20,7 @@ export const DEFAULT_STORAGE: StorageSchema = {
   designModeEnabled: false,
   uiLastRoute: '/',
   authorizedWpOrigins: [],
-  enableAllWpAdmin: false,
+  enableAllWpAdmin: true,
 };
 
 type StorageKey = keyof StorageSchema;
@@ -56,7 +56,6 @@ export function mapLegacyTabsToRoute(legacy: {
   switch (legacy.lastMainTab) {
     case 'but-wordpress-tab':
       if (legacy.lastWordpressTab === 'but-plugins-tab') return '/wordpress/plugins';
-      if (legacy.lastWordpressTab === 'but-redirection-tab') return '/wordpress/redirection';
       return '/wordpress';
     case 'but-design-tab':
       if (legacy.lastDesignTab === 'but-contrast-checker-tab') return '/design/contrast';

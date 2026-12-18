@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { Palette, ArrowLeftRight, PenTool, StickyNote } from 'lucide-vue-next';
+import { Palette, Globe, PenTool, StickyNote } from 'lucide-vue-next';
 import VerseCard from './VerseCard.vue';
 import FavoritesDrawer from './FavoritesDrawer.vue';
 import ActionCard from '@/components/ui/ActionCard.vue';
@@ -64,12 +64,12 @@ function openNotes(): void {
 
         <div class="border-r border-[var(--line)]">
           <ActionCard
-            title="Redirecionar 301"
-            description="Crie redirects no Redirection WP"
-            @click="router.push('/wordpress/redirection')"
+            title="Gerenciar WordPress"
+            description="Saúde do site, versões e plugins instalados"
+            @click="router.push('/wordpress')"
           >
             <template #icon>
-              <ArrowLeftRight class="h-5 w-5" />
+              <Globe class="h-5 w-5" />
             </template>
           </ActionCard>
         </div>

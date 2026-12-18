@@ -5,20 +5,14 @@ import { pluginsCatalog } from '@/data/plugins';
 import SegmentedControl from '@/components/ui/SegmentedControl.vue';
 import DetectorPanel from './DetectorPanel.vue';
 import PluginGrid from './PluginGrid.vue';
-import RedirectForm from './RedirectForm.vue';
 
 const route = useRoute();
 const router = useRouter();
 
-const activeTab = computed(() => {
-  if (route.path.endsWith('/plugins')) return 'plugins';
-  if (route.path.endsWith('/redirection')) return 'redirection';
-  return 'overview';
-});
+const activeTab = computed(() => (route.path.endsWith('/plugins') ? 'plugins' : 'overview'));
 
 function switchTab(tab: string): void {
   if (tab === 'plugins') void router.replace('/wordpress/plugins');
-  else if (tab === 'redirection') void router.replace('/wordpress/redirection');
   else void router.replace('/wordpress');
 }
 </script>
@@ -29,7 +23,7 @@ function switchTab(tab: string): void {
       <div>
         <h1 class="text-xl font-bold tracking-tight text-[var(--fg-0)]">WordPress</h1>
         <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
-          Saúde do site, gerenciamento de plugins e Redirect 301
+          Saúde do site, gerenciamento e catálogo de plugins
         </p>
       </div>
 
@@ -38,14 +32,12 @@ function switchTab(tab: string): void {
         :options="[
           { value: 'overview', label: 'Gerenciamento' },
           { value: 'plugins', label: 'Catálogo', badge: pluginsCatalog.length },
-          { value: 'redirection', label: 'Redirect' },
         ]"
         @update:model-value="switchTab"
       />
     </div>
 
     <DetectorPanel v-if="activeTab === 'overview'" />
-    <PluginGrid v-else-if="activeTab === 'plugins'" />
-    <RedirectForm v-else />
+    <PluginGrid v-else />
   </div>
 </template>

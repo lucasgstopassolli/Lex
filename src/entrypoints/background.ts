@@ -31,15 +31,7 @@ async function restoreDynamicScripts(): Promise<void> {
     await syncWpIslandRegistration(['*://*/wp-admin/edit.php*', '*://*/*/wp-admin/edit.php*']);
     return;
   }
-
-  const origins = await getStorageValue('authorizedWpOrigins');
-  if (origins.length > 0) {
-    const patterns = origins.flatMap((origin) => {
-      const clean = origin.replace(/\/+$/, '');
-      return [`${clean}/wp-admin/edit.php*`, `${clean}/*/wp-admin/edit.php*`];
-    });
-    await syncWpIslandRegistration(patterns);
-  }
+  await syncWpIslandRegistration([]);
 }
 
 export default defineBackground(() => {

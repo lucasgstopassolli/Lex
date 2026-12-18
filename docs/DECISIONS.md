@@ -1,8 +1,8 @@
 # Decisões de Arquitetura — Lex v2 (Vue 3)
 
-## D-1: Content script do `wp-admin` (Tool Island)
-- **Escolha:** Registro dinâmico via `chrome.scripting.registerContentScripts` por origem autorizada (usando `optional_host_permissions: ["<all_urls>"]`), acompanhado de opção nas Configurações para ativar em todos os `wp-admin` (solicitando `<all_urls>` opcional) e banner contextual na aba WordPress.
-- **Motivo:** Privilégio mínimo e melhor conformidade com a Chrome Web Store, evitando o aviso amplo "Ler e alterar todos os seus dados em todos os sites" na instalação.
+## D-1: Permissões de host e Tool Island no `wp-admin`
+- **Escolha:** Declarar `host_permissions: ["<all_urls>"]` diretamente no `manifest.json` (sem `optional_host_permissions` por site) e ativar o Tool Island em `*://*/wp-admin/edit.php*` por padrão, mantendo toggle nas Configurações.
+- **Motivo:** Solicitação explícita do usuário para eliminar o prompt de autorização a cada site visitado e agilizar o fluxo de trabalho diário em múltiplos projetos WordPress.
 
 ## D-2: Gerenciador de pacotes (`npm` em vez de `pnpm`)
 - **Escolha:** Usar `npm` (v11.17.0 já instalado no ambiente) em vez de `pnpm`.
@@ -30,4 +30,9 @@
 ## D-8: Remoção do easter egg Asteroids (`p5.js`)
 - **Escolha:** Remover completamente o mini-jogo Asteroids, sua página `asteroids.html`, o detector `isAsteroidsNote` e a dependência `p5.js` (~1 MB no bundle).
 - **Motivo:** Solicitação explícita do usuário para manter a extensão mais limpa, focada e leve.
+
+## D-9: Remoção do recurso de Redirect 301
+- **Escolha:** Remover o formulário, serviço (`redirection.service.ts`), rota `/wordpress/redirection`, aba e mensagens do recurso de criação de Redirect 301.
+- **Motivo:** Recurso marcado como obsoleto pelo usuário.
+
 
