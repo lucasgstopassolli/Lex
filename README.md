@@ -26,7 +26,7 @@
 - **WXT** (Vite) + **Vue 3** (`<script setup>`) + **TypeScript**
 - **Pinia** + **Vue Router** (`createWebHashHistory`)
 - **Tailwind CSS v4** + tokens CSS próprios
-- **Lucide Vue Next**, **Fontsource** (Quicksand, JetBrains Mono, Fleur De Leah) — 100% empacotados localmente
+- **Lucide Vue Next**, **Fontsource** (Montserrat, JetBrains Mono) — 100% empacotados localmente
 - **Quill 2**, **DOMPurify**
 - **Vitest** + **@vue/test-utils** + **ESLint** + **Prettier**
 

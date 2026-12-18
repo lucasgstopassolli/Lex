@@ -21,35 +21,32 @@ defineEmits<{
 <template>
   <button
     type="button"
-    class="group flex w-full items-center gap-3.5 rounded-[var(--radius-md)] border p-4 text-left transition-colors duration-[var(--dur-1)] cursor-pointer"
+    class="group flex w-full items-start gap-3 p-3 text-left transition-colors duration-[var(--dur-1)] cursor-pointer"
     :class="
       active
-        ? 'border-[var(--lex-400)] bg-[#525bff18]'
-        : 'border-[var(--line)] bg-[var(--bg-2)] hover:border-[var(--line-strong)] hover:bg-[var(--bg-3)]'
+        ? 'bg-[#525bff14]'
+        : 'bg-transparent hover:bg-white/[0.03]'
     "
     @click="$emit('click')"
   >
     <div
-      class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border transition-colors"
-      :class="
-        active
-          ? 'border-[var(--lex-400)] bg-[#525bff28] text-[var(--lex-200)]'
-          : 'border-[var(--line)] bg-[var(--bg-1)] text-[var(--lex-300)] group-hover:border-[var(--lex-400)]/50'
-      "
+      class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center text-[var(--lex-300)] transition-transform duration-[var(--dur-1)] group-hover:translate-x-0.5"
     >
       <slot name="icon" />
     </div>
     <div class="min-w-0 flex-1">
       <div class="flex items-center gap-2">
-        <span class="truncate text-[15px] font-semibold text-[var(--fg-0)]">{{ title }}</span>
+        <span class="truncate text-[15px] font-semibold text-[var(--fg-0)] group-hover:text-[var(--lex-200)] transition-colors">
+          {{ title }}
+        </span>
         <span
           v-if="badge"
-          class="rounded-full bg-[#525bff24] px-2 py-0.5 font-mono-lex text-xs font-medium text-[var(--lex-200)]"
+          class="font-mono-lex text-xs font-medium text-[var(--lex-300)]"
         >
           {{ badge }}
         </span>
       </div>
-      <p v-if="description" class="mt-0.5 line-clamp-2 text-[13px] text-[var(--fg-2)]">
+      <p v-if="description" class="mt-1 line-clamp-2 text-[13px] leading-snug text-[var(--fg-2)]">
         {{ description }}
       </p>
     </div>

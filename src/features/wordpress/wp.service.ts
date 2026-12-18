@@ -11,7 +11,7 @@ const PULSE_CSS = `
 .pulse-animation {
   box-shadow: 0 0 0 0 rgba(66, 74, 255, 1);
   animation: lexPulseAnimation 2s infinite;
-  border-radius: 6px;
+  border-radius: 0px;
 }
 `;
 

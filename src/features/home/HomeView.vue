@@ -29,54 +29,62 @@ function openNotes(): void {
   <div class="space-y-5">
     <VerseCard />
 
-    <section aria-labelledby="quick-actions-heading" class="space-y-3">
+    <section aria-labelledby="quick-actions-heading" class="space-y-2.5">
       <h2
         id="quick-actions-heading"
-        class="text-xs font-semibold uppercase tracking-wider text-[var(--fg-2)]"
+        class="font-mono-lex text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fg-3)]"
       >
         Atalhos rápidos
       </h2>
 
-      <div class="grid grid-cols-2 gap-3">
-        <ActionCard
-          title="Design Mode"
-          description="Edite textos diretamente na página ativa"
-          @click="router.push('/tools')"
-        >
-          <template #icon>
-            <PenTool class="h-5 w-5" />
-          </template>
-        </ActionCard>
+      <div class="draft-frame grid grid-cols-2">
+        <div class="border-b border-r border-[var(--line)]">
+          <ActionCard
+            title="Design Mode"
+            description="Edite textos diretamente na página ativa"
+            @click="router.push('/tools')"
+          >
+            <template #icon>
+              <PenTool class="h-5 w-5" />
+            </template>
+          </ActionCard>
+        </div>
 
-        <ActionCard
-          title="Color Picker"
-          description="Seletor HSV com HEX, RGB e HSL"
-          @click="router.push('/design')"
-        >
-          <template #icon>
-            <Palette class="h-5 w-5" />
-          </template>
-        </ActionCard>
+        <div class="border-b border-[var(--line)]">
+          <ActionCard
+            title="Color Picker"
+            description="Seletor HSV com HEX, RGB e HSL"
+            @click="router.push('/design')"
+          >
+            <template #icon>
+              <Palette class="h-5 w-5" />
+            </template>
+          </ActionCard>
+        </div>
 
-        <ActionCard
-          title="Redirecionar 301"
-          description="Crie redirects no Redirection WP"
-          @click="router.push('/wordpress/redirection')"
-        >
-          <template #icon>
-            <ArrowLeftRight class="h-5 w-5" />
-          </template>
-        </ActionCard>
+        <div class="border-r border-[var(--line)]">
+          <ActionCard
+            title="Redirecionar 301"
+            description="Crie redirects no Redirection WP"
+            @click="router.push('/wordpress/redirection')"
+          >
+            <template #icon>
+              <ArrowLeftRight class="h-5 w-5" />
+            </template>
+          </ActionCard>
+        </div>
 
-        <ActionCard
-          title="Lex Note"
-          description="Abrir bloco de anotações em nova aba"
-          @click="openNotes"
-        >
-          <template #icon>
-            <StickyNote class="h-5 w-5" />
-          </template>
-        </ActionCard>
+        <div>
+          <ActionCard
+            title="Lex Note"
+            description="Abrir bloco de anotações em nova aba"
+            @click="openNotes"
+          >
+            <template #icon>
+              <StickyNote class="h-5 w-5" />
+            </template>
+          </ActionCard>
+        </div>
       </div>
     </section>
 

@@ -6,7 +6,6 @@ import { useNotesStore } from '@/stores/notes';
 import { useFavoritesStore } from '@/stores/favorites';
 import { useUiStore } from '@/stores/ui';
 import { clearAllStorage } from '@/shared/storage';
-import BaseCard from '@/components/ui/BaseCard.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import SwitchToggle from '@/components/ui/SwitchToggle.vue';
@@ -74,7 +73,7 @@ async function handleClearStorage(): Promise<void> {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-4">
     <div>
       <h1 class="text-xl font-bold tracking-tight text-[var(--fg-0)]">Configurações</h1>
       <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
@@ -82,8 +81,8 @@ async function handleClearStorage(): Promise<void> {
       </p>
     </div>
 
-    <BaseCard padding="md">
-      <div class="flex items-center justify-between gap-4">
+    <div class="draft-frame divide-y divide-[var(--line)]">
+      <section class="flex items-center justify-between gap-4 p-4">
         <div>
           <h2 class="text-base font-semibold text-[var(--fg-0)]">Backup de Notas (JSON)</h2>
           <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
@@ -109,61 +108,56 @@ async function handleClearStorage(): Promise<void> {
             @change="handleImportFile"
           />
         </div>
-      </div>
-    </BaseCard>
+      </section>
 
-    <BaseCard padding="md" class="space-y-4">
-      <div class="flex items-center justify-between gap-4">
-        <div>
-          <div class="flex items-center gap-2">
-            <ShieldCheck class="h-5 w-5 text-[var(--lex-300)]" />
-            <h2 class="text-base font-semibold text-[var(--fg-0)]">
-              Tool Island em todos os wp-admin
-            </h2>
+      <section class="space-y-3.5 p-4">
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <ShieldCheck class="h-5 w-5 text-[var(--lex-300)]" />
+              <h2 class="text-base font-semibold text-[var(--fg-0)]">
+                Tool Island em todos os wp-admin
+              </h2>
+            </div>
+            <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
+              Solicita permissão opcional global para ativar o Tool Island em qualquer
+              <code class="font-mono-lex">wp-admin/edit.php</code>.
+            </p>
           </div>
-          <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
-            Solicita permissão opcional global para ativar o Tool Island automaticamente em qualquer
-            <code class="font-mono-lex">wp-admin/edit.php</code>.
-          </p>
+
+          <SwitchToggle
+            :model-value="settings.enableAllWpAdmin"
+            label="Ativar Tool Island em todos os wp-admin"
+            @update:model-value="toggleAllWpAdmin"
+          />
         </div>
 
-        <SwitchToggle
-          :model-value="settings.enableAllWpAdmin"
-          label="Ativar Tool Island em todos os wp-admin"
-          @update:model-value="toggleAllWpAdmin"
-        />
-      </div>
-
-      <div
-        v-if="settings.authorizedWpOrigins.length > 0"
-        class="space-y-2 border-t border-[var(--line)] pt-3.5"
-      >
-        <span class="text-[13px] font-medium text-[var(--fg-2)]">
-          Sites autorizados individualmente
-        </span>
         <div
-          v-for="origin in settings.authorizedWpOrigins"
-          :key="origin"
-          class="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--bg-1)] px-3.5 py-2"
+          v-if="settings.authorizedWpOrigins.length > 0"
+          class="divide-y divide-[var(--line-subtle)] border-t border-[var(--line)] pt-2"
         >
-          <div class="flex items-center gap-2.5 font-mono-lex text-[13px] text-[var(--fg-1)]">
-            <Globe class="h-4 w-4 text-[var(--lex-300)]" />
-            <span>{{ origin }}</span>
-          </div>
-          <IconButton
-            label="Revogar acesso do site"
-            variant="danger"
-            size="sm"
-            @click="settings.revokeOrigin(origin)"
+          <div
+            v-for="origin in settings.authorizedWpOrigins"
+            :key="origin"
+            class="flex items-center justify-between py-2"
           >
-            <Trash2 class="h-4 w-4" />
-          </IconButton>
+            <div class="flex items-center gap-2.5 font-mono-lex text-[13px] text-[var(--fg-1)]">
+              <Globe class="h-4 w-4 text-[var(--lex-300)]" />
+              <span>{{ origin }}</span>
+            </div>
+            <IconButton
+              label="Revogar acesso do site"
+              variant="danger"
+              size="sm"
+              @click="settings.revokeOrigin(origin)"
+            >
+              <Trash2 class="h-4 w-4" />
+            </IconButton>
+          </div>
         </div>
-      </div>
-    </BaseCard>
+      </section>
 
-    <BaseCard padding="md" class="border-[#fb718533]">
-      <div class="flex items-center justify-between gap-4">
+      <section class="flex items-center justify-between gap-4 p-4">
         <div>
           <h2 class="text-base font-semibold text-[var(--fg-0)]">Limpar dados locais</h2>
           <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
@@ -179,7 +173,7 @@ async function handleClearStorage(): Promise<void> {
           <Trash2 class="h-4 w-4" />
           Limpar tudo
         </BaseButton>
-      </div>
-    </BaseCard>
+      </section>
+    </div>
   </div>
 </template>

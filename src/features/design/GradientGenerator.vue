@@ -3,7 +3,6 @@ import { computed, ref } from 'vue';
 import { Copy, Check } from 'lucide-vue-next';
 import { buildGradientCss, type GradientType } from './lib/gradient';
 import { useUiStore } from '@/stores/ui';
-import BaseCard from '@/components/ui/BaseCard.vue';
 import BaseInput from '@/components/ui/BaseInput.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import SegmentedControl from '@/components/ui/SegmentedControl.vue';
@@ -64,13 +63,13 @@ async function copyCss(): Promise<void> {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="draft-frame">
     <div
-      class="h-32 w-full rounded-[var(--radius-md)] border border-[var(--line-strong)] transition-all"
+      class="h-28 w-full border-b border-[var(--line)] transition-all"
       :style="{ background: cssOutput }"
     />
 
-    <BaseCard padding="md" class="space-y-4">
+    <div class="space-y-3.5 p-4">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <SegmentedControl
           :model-value="type"
@@ -97,15 +96,15 @@ async function copyCss(): Promise<void> {
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-4">
+      <div class="grid grid-cols-2 gap-5">
         <div>
-          <span class="mb-1.5 block text-[13px] font-medium text-[var(--fg-1)]">Cor 1</span>
+          <span class="mb-1.5 block text-[13px] font-medium text-[var(--fg-2)]">Cor 1</span>
           <div class="flex items-center gap-2.5">
             <input
               type="color"
               aria-label="Cor 1"
               :value="color1"
-              class="h-11 w-12 shrink-0 cursor-pointer rounded-[var(--radius-sm)] border border-[var(--line-strong)] bg-transparent p-1"
+              class="h-11 w-11 shrink-0 cursor-pointer border border-[var(--line-strong)] bg-transparent p-1"
               @input="onPicker(1, ($event.target as HTMLInputElement).value)"
             />
             <BaseInput
@@ -118,13 +117,13 @@ async function copyCss(): Promise<void> {
         </div>
 
         <div>
-          <span class="mb-1.5 block text-[13px] font-medium text-[var(--fg-1)]">Cor 2</span>
+          <span class="mb-1.5 block text-[13px] font-medium text-[var(--fg-2)]">Cor 2</span>
           <div class="flex items-center gap-2.5">
             <input
               type="color"
               aria-label="Cor 2"
               :value="color2"
-              class="h-11 w-12 shrink-0 cursor-pointer rounded-[var(--radius-sm)] border border-[var(--line-strong)] bg-transparent p-1"
+              class="h-11 w-11 shrink-0 cursor-pointer border border-[var(--line-strong)] bg-transparent p-1"
               @input="onPicker(2, ($event.target as HTMLInputElement).value)"
             />
             <BaseInput
@@ -145,6 +144,6 @@ async function copyCss(): Promise<void> {
           {{ copied ? 'Copiado' : 'Copiar CSS' }}
         </BaseButton>
       </div>
-    </BaseCard>
+    </div>
   </div>
 </template>

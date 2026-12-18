@@ -2,14 +2,13 @@
 import { computed, ref } from 'vue';
 import { ArrowLeftRight } from 'lucide-vue-next';
 import { evaluateContrast, type WcagLevel } from './lib/contrast';
-import BaseCard from '@/components/ui/BaseCard.vue';
 import BaseInput from '@/components/ui/BaseInput.vue';
 import Badge from '@/components/ui/Badge.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 
-const bgColor = ref('#0C0F1C');
+const bgColor = ref('#070911');
 const fgColor = ref('#F4F6FF');
-const bgText = ref('#0C0F1C');
+const bgText = ref('#070911');
 const fgText = ref('#F4F6FF');
 
 const result = computed(() => evaluateContrast(bgColor.value, fgColor.value));
@@ -56,66 +55,68 @@ function swapColors(): void {
 </script>
 
 <template>
-  <div class="space-y-4">
-    <BaseCard padding="md">
-      <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-4">
-        <div>
-          <span class="mb-1.5 block text-[13px] font-medium text-[var(--fg-1)]">Cor de fundo</span>
-          <div class="flex items-center gap-2.5">
-            <input
-              type="color"
-              aria-label="Seletor cor de fundo"
-              :value="bgColor"
-              class="h-11 w-12 shrink-0 cursor-pointer rounded-[var(--radius-sm)] border border-[var(--line-strong)] bg-transparent p-1"
-              @input="onBgPicker(($event.target as HTMLInputElement).value)"
-            />
-            <BaseInput
-              :model-value="bgText"
-              aria-label="HEX cor de fundo"
-              mono
-              @update:model-value="onBgText"
-            />
-          </div>
-        </div>
-
-        <IconButton label="Inverter cores" variant="surface" class="mb-0.5" @click="swapColors">
-          <ArrowLeftRight class="h-[18px] w-[18px]" />
-        </IconButton>
-
-        <div>
-          <span class="mb-1.5 block text-[13px] font-medium text-[var(--fg-1)]">Cor do texto</span>
-          <div class="flex items-center gap-2.5">
-            <input
-              type="color"
-              aria-label="Seletor cor do texto"
-              :value="fgColor"
-              class="h-11 w-12 shrink-0 cursor-pointer rounded-[var(--radius-sm)] border border-[var(--line-strong)] bg-transparent p-1"
-              @input="onFgPicker(($event.target as HTMLInputElement).value)"
-            />
-            <BaseInput
-              :model-value="fgText"
-              aria-label="HEX cor do texto"
-              mono
-              @update:model-value="onFgText"
-            />
-          </div>
+  <div class="draft-frame">
+    <!-- Controles de cor -->
+    <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-3 border-b border-[var(--line)] p-3.5">
+      <div>
+        <span class="mb-1.5 block text-[13px] font-medium text-[var(--fg-2)]">Cor de fundo</span>
+        <div class="flex items-center gap-2.5">
+          <input
+            type="color"
+            aria-label="Seletor cor de fundo"
+            :value="bgColor"
+            class="h-11 w-11 shrink-0 cursor-pointer border border-[var(--line-strong)] bg-transparent p-1"
+            @input="onBgPicker(($event.target as HTMLInputElement).value)"
+          />
+          <BaseInput
+            :model-value="bgText"
+            aria-label="HEX cor de fundo"
+            mono
+            @update:model-value="onBgText"
+          />
         </div>
       </div>
-    </BaseCard>
 
-    <div class="grid grid-cols-[1fr_1.3fr] gap-4">
-      <BaseCard padding="md" class="flex flex-col justify-between gap-4">
+      <IconButton label="Inverter cores" variant="ghost" class="mb-0.5" @click="swapColors">
+        <ArrowLeftRight class="h-[18px] w-[18px]" />
+      </IconButton>
+
+      <div>
+        <span class="mb-1.5 block text-[13px] font-medium text-[var(--fg-2)]">Cor do texto</span>
+        <div class="flex items-center gap-2.5">
+          <input
+            type="color"
+            aria-label="Seletor cor do texto"
+            :value="fgColor"
+            class="h-11 w-11 shrink-0 cursor-pointer border border-[var(--line-strong)] bg-transparent p-1"
+            @input="onFgPicker(($event.target as HTMLInputElement).value)"
+          />
+          <BaseInput
+            :model-value="fgText"
+            aria-label="HEX cor do texto"
+            mono
+            @update:model-value="onFgText"
+          />
+        </div>
+      </div>
+    </div>
+
+    <!-- Resultado + Preview divididos por linha vertical -->
+    <div class="grid grid-cols-[1fr_1.35fr] divide-x divide-[var(--line)]">
+      <div class="flex flex-col justify-between gap-4 p-4">
         <div>
-          <span class="text-[13px] font-medium text-[var(--fg-2)]">Razão de contraste</span>
+          <span class="font-mono-lex text-[11px] uppercase tracking-[0.12em] text-[var(--fg-3)]">
+            Razão de contraste
+          </span>
           <div
             data-testid="contrast-ratio"
-            class="mt-1 font-mono-lex text-3xl font-bold tracking-tight text-[var(--fg-0)]"
+            class="mt-1 font-mono-lex text-4xl font-light tracking-tight text-[var(--fg-0)]"
           >
             {{ result.formattedRatio }}
           </div>
         </div>
 
-        <div class="space-y-2.5 border-t border-[var(--line)] pt-3.5">
+        <div class="space-y-2.5 border-t border-[var(--line)] pt-4">
           <div class="flex items-center justify-between text-[13px]">
             <span class="text-[var(--fg-2)]">Texto normal (14px+)</span>
             <Badge data-testid="badge-normal" :variant="badgeVariant(result.normal)">
@@ -129,10 +130,10 @@ function swapColors(): void {
             </Badge>
           </div>
         </div>
-      </BaseCard>
+      </div>
 
       <div
-        class="flex flex-col justify-center gap-2 rounded-[var(--radius-md)] border border-[var(--line-strong)] p-6 transition-colors"
+        class="flex flex-col justify-center gap-2 p-6 transition-colors"
         :style="{ backgroundColor: bgColor, color: fgColor }"
       >
         <p class="text-xl font-bold leading-snug">Pré-visualização WCAG 2.1</p>

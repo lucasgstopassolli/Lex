@@ -32,17 +32,17 @@ async function copyFavorite(verse: BibleVerse): Promise<void> {
   >
     <div
       v-if="ui.favoritesOpen"
-      class="fixed inset-0 z-40 flex justify-end bg-black/60 backdrop-blur-[2px]"
+      class="fixed inset-0 z-40 flex justify-end bg-black/65"
       @click.self="ui.favoritesOpen = false"
     >
       <aside
         aria-label="Versículos favoritos"
-        class="flex h-full w-96 flex-col border-l border-[var(--line-strong)] bg-[var(--bg-1)] shadow-2xl"
+        class="flex h-full w-96 flex-col border-l border-[var(--line-strong)] bg-[var(--bg-0)]"
       >
         <header
-          class="flex h-[60px] items-center justify-between border-b border-[var(--line)] px-5"
+          class="flex h-[58px] items-center justify-between border-b border-[var(--line)] px-5"
         >
-          <div class="flex items-center gap-2.5">
+          <div class="flex items-center gap-3">
             <Bookmark class="h-5 w-5 text-[var(--lex-300)]" />
             <h2 class="text-base font-semibold text-[var(--fg-0)]">Favoritos</h2>
             <Badge>{{ favorites.items.length }}</Badge>
@@ -57,7 +57,7 @@ async function copyFavorite(verse: BibleVerse): Promise<void> {
           </IconButton>
         </header>
 
-        <div class="flex-1 space-y-3 overflow-y-auto p-4">
+        <div class="flex-1 divide-y divide-[var(--line)] overflow-y-auto px-5">
           <EmptyState
             v-if="favorites.items.length === 0"
             title="Nenhum versículo favorito ainda."
@@ -68,16 +68,12 @@ async function copyFavorite(verse: BibleVerse): Promise<void> {
             </template>
           </EmptyState>
 
-          <article
-            v-for="item in favorites.items"
-            :key="item.id"
-            class="rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--bg-2)] p-4"
-          >
+          <article v-for="item in favorites.items" :key="item.id" class="py-4">
             <div class="flex items-center justify-between gap-2">
               <h3 class="font-mono-lex text-[13px] font-semibold text-[var(--lex-300)]">
                 {{ item.book }} {{ item.verse }}
               </h3>
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1">
                 <IconButton
                   label="Copiar versículo"
                   variant="ghost"

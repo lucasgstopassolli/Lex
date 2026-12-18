@@ -28,7 +28,7 @@ function toggle(current: boolean, disabled: boolean) {
     :aria-checked="modelValue"
     :aria-label="label || 'Alternar'"
     :disabled="disabled"
-    class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-[var(--dur-1)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+    class="relative inline-flex h-7 w-12 shrink-0 items-center border transition-colors duration-[var(--dur-1)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
     :class="
       modelValue
         ? 'border-[var(--lex-400)] bg-[var(--lex-500)]'
@@ -37,7 +37,7 @@ function toggle(current: boolean, disabled: boolean) {
     @click="toggle(modelValue, disabled)"
   >
     <span
-      class="inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-[var(--dur-1)]"
+      class="inline-block h-5 w-5 bg-white shadow-sm transition-transform duration-[var(--dur-1)]"
       :class="modelValue ? 'translate-x-6' : 'translate-x-1'"
     />
   </button>

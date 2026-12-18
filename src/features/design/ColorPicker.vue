@@ -12,7 +12,6 @@ import {
   rgbToHsv,
 } from './lib/color';
 import { useUiStore } from '@/stores/ui';
-import BaseCard from '@/components/ui/BaseCard.vue';
 import BaseInput from '@/components/ui/BaseInput.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 
@@ -132,16 +131,15 @@ async function copyValue(field: string, value: string): Promise<void> {
 </script>
 
 <template>
-  <div class="grid grid-cols-[1.1fr_1fr] gap-4">
-    <BaseCard padding="md" class="flex flex-col gap-4">
-      <!-- S/V square -->
+  <div class="draft-frame grid grid-cols-[1.1fr_1fr] divide-x divide-[var(--line)]">
+    <div class="flex flex-col gap-3 p-4">
       <div
         ref="svBoardRef"
         tabindex="0"
         role="slider"
         aria-label="Seletor de saturação e brilho (use as setas para ajustar)"
         :aria-valuetext="`Saturação ${Math.round(s)}%, Brilho ${Math.round(v)}%`"
-        class="relative h-56 w-full cursor-crosshair select-none overflow-hidden rounded-[var(--radius-sm)] border border-[var(--line-strong)]"
+        class="relative h-56 w-full cursor-crosshair select-none overflow-hidden border border-[var(--line-strong)]"
         :style="{ backgroundColor: `rgb(${baseHueRgb.r}, ${baseHueRgb.g}, ${baseHueRgb.b})` }"
         @pointerdown="onSvPointerDown"
         @pointermove="onSvPointerMove"
@@ -150,12 +148,11 @@ async function copyValue(field: string, value: string): Promise<void> {
         <div class="absolute inset-0 bg-gradient-to-r from-white to-transparent" />
         <div class="absolute inset-0 bg-gradient-to-t from-black to-transparent" />
         <div
-          class="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1.5px_rgba(0,0,0,0.65)]"
+          class="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 border-2 border-white shadow-[0_0_0_1.5px_rgba(0,0,0,0.65)]"
           :style="{ left: `${s}%`, top: `${100 - v}%` }"
         />
       </div>
 
-      <!-- Hue strip -->
       <div
         ref="hueBarRef"
         tabindex="0"
@@ -164,7 +161,7 @@ async function copyValue(field: string, value: string): Promise<void> {
         :aria-valuenow="Math.round(h)"
         aria-valuemin="0"
         aria-valuemax="360"
-        class="relative h-5 w-full cursor-ew-resize select-none rounded-full border border-[var(--line-strong)]"
+        class="relative h-5 w-full cursor-ew-resize select-none border border-[var(--line-strong)]"
         style="
           background: linear-gradient(
             to right,
@@ -182,23 +179,23 @@ async function copyValue(field: string, value: string): Promise<void> {
         @keydown="onHueKeydown"
       >
         <div
-          class="pointer-events-none absolute top-1/2 h-6 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--bg-0)] shadow"
+          class="pointer-events-none absolute top-1/2 h-6 w-2.5 -translate-x-1/2 -translate-y-1/2 border-2 border-white bg-[var(--bg-0)]"
           :style="{ left: `${(h / 360) * 100}%` }"
         />
       </div>
-    </BaseCard>
+    </div>
 
-    <BaseCard padding="md" class="flex flex-col justify-between gap-4">
-      <div class="flex items-center gap-3.5">
+    <div class="flex flex-col justify-between gap-3 p-4">
+      <div class="flex items-center gap-4">
         <div
-          class="h-14 w-14 shrink-0 rounded-[var(--radius-sm)] border border-[var(--line-strong)]"
+          class="h-14 w-14 shrink-0 border border-[var(--line-strong)]"
           :style="{ backgroundColor: currentHex }"
         />
         <div class="min-w-0">
-          <div class="font-mono-lex text-lg font-bold text-[var(--fg-0)]">
+          <div class="font-mono-lex text-2xl font-light tracking-tight text-[var(--fg-0)]">
             {{ currentHex }}
           </div>
-          <p class="text-[13px] text-[var(--fg-2)]">Edite ou copie qualquer formato</p>
+          <p class="text-xs text-[var(--fg-2)]">Edite ou copie qualquer formato</p>
         </div>
       </div>
 
@@ -210,9 +207,9 @@ async function copyValue(field: string, value: string): Promise<void> {
             { key: 'hsl', label: 'HSL', model: hslInput },
           ]"
           :key="field.key"
-          class="flex items-center gap-2.5"
+          class="flex items-center gap-3"
         >
-          <span class="w-10 shrink-0 font-mono-lex text-xs font-semibold text-[var(--fg-2)]">
+          <span class="w-9 shrink-0 font-mono-lex text-xs font-semibold text-[var(--fg-3)]">
             {{ field.label }}
           </span>
           <BaseInput
@@ -235,6 +232,6 @@ async function copyValue(field: string, value: string): Promise<void> {
           </BaseInput>
         </div>
       </div>
-    </BaseCard>
+    </div>
   </div>
 </template>

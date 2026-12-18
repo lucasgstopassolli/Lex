@@ -62,7 +62,7 @@ const ui = useUiStore();
         <button
           type="button"
           aria-label="Fechar notificação"
-          class="rounded-md p-1 text-[var(--fg-3)] hover:bg-white/8 hover:text-[var(--fg-0)] cursor-pointer"
+          class="p-1 text-[var(--fg-3)] hover:bg-white/8 hover:text-[var(--fg-0)] cursor-pointer"
           @click="ui.dismissToast(toast.id)"
         >
           <X class="h-4 w-4" />

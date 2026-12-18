@@ -12,7 +12,7 @@ O **Lex** armazena todos os dados do usuário **exclusivamente no dispositivo lo
 
 ## 2. Comunicação de rede
 A extensão realiza apenas as seguintes requisições:
-1. **`https://bible-api.com/`**: busca um versículo bíblico aleatório (tradução Almeida) ao abrir a aba Início.
+1. **`https://bolls.life/`** (e fallback **`https://bible-api.com/`**): busca um versículo bíblico aleatório (tradução Almeida — ARA) ao abrir a aba Início.
 2. **Site WordPress ativo (apenas mediante ação e autorização explícita do usuário)**: ao usar as ferramentas de detecção/redirecionamento 301 em um site WordPress em que você já está autenticado, a extensão consulta o painel `wp-admin` e a REST API do plugin *Redirection* do próprio site.
 
 ## 3. Permissões utilizadas

@@ -6,17 +6,17 @@ const tabStore = useTabStore();
 
 <template>
   <footer
-    class="flex h-10 shrink-0 items-center justify-between border-t border-[var(--line)] bg-[var(--bg-1)] px-5 font-mono-lex text-xs text-[var(--fg-3)]"
+    class="flex h-9 shrink-0 items-center justify-between border-t border-[var(--line)] bg-[var(--bg-0)] px-4 font-mono-lex text-xs text-[var(--fg-3)]"
   >
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2.5">
       <span class="text-[var(--fg-2)]">Lex v2.0.0</span>
-      <span>·</span>
+      <span>/</span>
       <span>Ctrl+Shift+2</span>
     </div>
 
     <div class="flex items-center gap-2">
       <span
-        class="inline-block h-2 w-2 rounded-full"
+        class="inline-block h-1.5 w-1.5 rounded-full"
         :class="tabStore.context.isHttp ? 'bg-[var(--ok)]' : 'bg-[var(--fg-3)]'"
       />
       <span>{{ tabStore.context.isHttp ? 'Aba pronta' : 'Página interna' }}</span>

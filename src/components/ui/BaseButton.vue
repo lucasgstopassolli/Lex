@@ -23,7 +23,7 @@ withDefaults(
   <button
     :type="type"
     :disabled="disabled || loading"
-    class="inline-flex items-center justify-center gap-2 rounded-[var(--radius-sm)] font-semibold transition-colors duration-[var(--dur-1)] cursor-pointer select-none whitespace-nowrap disabled:opacity-45 disabled:cursor-not-allowed"
+    class="inline-flex items-center justify-center gap-2 font-semibold transition-colors duration-[var(--dur-1)] cursor-pointer select-none whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
     :class="[
       block ? 'w-full' : '',
       size === 'sm' && 'h-9 px-3.5 text-[13px]',
@@ -31,11 +31,11 @@ withDefaults(
       size === 'lg' && 'h-11 px-5 text-sm',
       variant === 'primary' && 'bg-[var(--lex-500)] text-white hover:bg-[var(--lex-400)]',
       variant === 'secondary' &&
-        'bg-[var(--bg-3)] text-[var(--fg-0)] border border-[var(--line-strong)] hover:border-[var(--lex-400)] hover:bg-[#1d2340]',
+        'bg-transparent text-[var(--fg-0)] border border-[var(--line-strong)] hover:border-[var(--lex-400)] hover:bg-white/[0.04]',
       variant === 'ghost' &&
-        'bg-transparent text-[var(--fg-1)] hover:bg-white/6 hover:text-[var(--fg-0)]',
+        'bg-transparent text-[var(--fg-1)] hover:text-[var(--fg-0)] hover:bg-white/[0.04]',
       variant === 'danger' &&
-        'bg-[#fb718518] text-[var(--err)] border border-[#fb718538] hover:bg-[#fb71852b]',
+        'bg-transparent text-[var(--err)] border border-[#fb718544] hover:bg-[#fb718518]',
     ]"
   >
     <span

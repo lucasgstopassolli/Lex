@@ -14,7 +14,7 @@ withDefaults(
   <div class="flex flex-col items-center justify-center gap-3 py-10 px-6 text-center">
     <div
       v-if="$slots.icon"
-      class="flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--line)] bg-[var(--bg-2)] text-[var(--lex-300)]"
+      class="flex h-14 w-14 items-center justify-center border border-[var(--line)] bg-[var(--bg-2)] text-[var(--lex-300)]"
     >
       <slot name="icon" />
     </div>

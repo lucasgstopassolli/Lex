@@ -193,7 +193,7 @@ function onKeydown(event: KeyboardEvent): void {
           aria-label="Buscar comando"
           class="flex-1 bg-transparent text-sm text-[var(--fg-0)] placeholder:text-[var(--fg-3)] focus:outline-none"
         />
-        <kbd class="rounded bg-white/8 px-2 py-0.5 font-mono-lex text-xs text-[var(--fg-2)]">
+        <kbd class="bg-white/8 px-2 py-0.5 font-mono-lex text-xs text-[var(--fg-2)]">
           ESC
         </kbd>
       </div>

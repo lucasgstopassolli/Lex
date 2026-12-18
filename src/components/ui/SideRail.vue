@@ -43,22 +43,20 @@ function openNotes(): void {
 <template>
   <nav
     aria-label="Navegação principal"
-    class="flex w-[72px] shrink-0 flex-col items-center justify-between border-r border-[var(--line)] bg-[var(--bg-1)] py-4"
+    class="flex w-[52px] shrink-0 flex-col justify-between border-r border-[var(--line)] bg-[var(--bg-0)]"
   >
-    <div class="flex flex-col items-center gap-4">
+    <div class="flex w-full flex-col">
       <button
         type="button"
         title="Lex — Início"
         aria-label="Ir para o início do Lex"
-        class="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--line-strong)] bg-[var(--bg-2)] transition-colors hover:border-[var(--lex-400)] cursor-pointer"
+        class="flex h-[50px] w-full items-center justify-center border-b border-[var(--line)] transition-opacity hover:opacity-80 cursor-pointer"
         @click="router.push('/')"
       >
-        <img :src="whiteHoleUrl" alt="Lex" class="h-7 w-7" />
+        <img :src="whiteHoleUrl" alt="Lex" class="h-6 w-6" />
       </button>
 
-      <div class="h-px w-9 bg-[var(--line)]" />
-
-      <div class="flex flex-col items-center gap-2">
+      <div class="flex w-full flex-col">
         <button
           v-for="item in navItems"
           :key="item.key"
@@ -66,30 +64,30 @@ function openNotes(): void {
           :title="item.label"
           :aria-label="item.label"
           :aria-current="item.match(route.path) ? 'page' : undefined"
-          class="relative flex h-11 w-11 items-center justify-center rounded-xl transition-colors duration-[var(--dur-1)] cursor-pointer"
+          class="relative flex h-11 w-full items-center justify-center transition-colors duration-[var(--dur-1)] cursor-pointer"
           :class="
             item.match(route.path)
-              ? 'bg-[#525bff24] text-[var(--lex-200)]'
-              : 'text-[var(--fg-2)] hover:bg-white/6 hover:text-[var(--fg-0)]'
+              ? 'bg-[#525bff1a] text-[var(--lex-200)]'
+              : 'text-[var(--fg-2)] hover:bg-white/[0.04] hover:text-[var(--fg-0)]'
           "
           @click="router.push(item.to)"
         >
           <span
             v-if="item.match(route.path)"
-            class="absolute -left-[14px] h-6 w-1 rounded-r-full bg-[var(--lex-400)]"
+            class="absolute bottom-0 left-0 top-0 w-[2px] bg-[var(--lex-400)]"
             aria-hidden="true"
           />
-          <component :is="item.icon" class="h-5 w-5" :stroke-width="1.75" />
+          <component :is="item.icon" class="h-[19px] w-[19px]" :stroke-width="1.65" />
         </button>
 
         <button
           type="button"
           title="Lex Note (5)"
           aria-label="Abrir Lex Note em nova aba"
-          class="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--fg-2)] transition-colors duration-[var(--dur-1)] hover:bg-white/6 hover:text-[var(--fg-0)] cursor-pointer"
+          class="flex h-11 w-full items-center justify-center text-[var(--fg-2)] transition-colors duration-[var(--dur-1)] hover:bg-white/[0.04] hover:text-[var(--fg-0)] cursor-pointer"
           @click="openNotes"
         >
-          <StickyNote class="h-5 w-5" :stroke-width="1.75" />
+          <StickyNote class="h-[19px] w-[19px]" :stroke-width="1.65" />
         </button>
       </div>
     </div>
@@ -99,20 +97,20 @@ function openNotes(): void {
       title="Configurações"
       aria-label="Configurações"
       :aria-current="isSettingsActive ? 'page' : undefined"
-      class="relative flex h-11 w-11 items-center justify-center rounded-xl transition-colors duration-[var(--dur-1)] cursor-pointer"
+      class="relative flex h-11 w-full items-center justify-center border-t border-[var(--line)] transition-colors duration-[var(--dur-1)] cursor-pointer"
       :class="
         isSettingsActive
-          ? 'bg-[#525bff24] text-[var(--lex-200)]'
-          : 'text-[var(--fg-2)] hover:bg-white/6 hover:text-[var(--fg-0)]'
+          ? 'bg-[#525bff1a] text-[var(--lex-200)]'
+          : 'text-[var(--fg-2)] hover:bg-white/[0.04] hover:text-[var(--fg-0)]'
       "
       @click="router.push('/settings')"
     >
       <span
         v-if="isSettingsActive"
-        class="absolute -left-[14px] h-6 w-1 rounded-r-full bg-[var(--lex-400)]"
+        class="absolute bottom-0 left-0 top-0 w-[2px] bg-[var(--lex-400)]"
         aria-hidden="true"
       />
-      <Settings class="h-5 w-5" :stroke-width="1.75" />
+      <Settings class="h-[19px] w-[19px]" :stroke-width="1.65" />
     </button>
   </nav>
 </template>

@@ -55,7 +55,7 @@ async function handleView(plugin: PluginCatalogItem): Promise<void> {
 
 <template>
   <div v-if="tabStore.context.detectingWp" class="space-y-3">
-    <Skeleton v-for="n in 4" :key="n" height="84px" />
+    <Skeleton v-for="n in 4" :key="n" height="68px" />
   </div>
 
   <EmptyState
@@ -68,7 +68,7 @@ async function handleView(plugin: PluginCatalogItem): Promise<void> {
     </template>
   </EmptyState>
 
-  <div v-else class="space-y-4">
+  <div v-else class="space-y-5">
     <BaseInput
       v-model="query"
       aria-label="Filtrar plugins"
@@ -79,7 +79,7 @@ async function handleView(plugin: PluginCatalogItem): Promise<void> {
       </template>
     </BaseInput>
 
-    <div class="space-y-2.5">
+    <div class="draft-frame divide-y divide-[var(--line)]">
       <PluginCard
         v-for="plugin in filteredPlugins"
         :key="plugin.slug"

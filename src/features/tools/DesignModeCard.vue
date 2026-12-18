@@ -5,7 +5,6 @@ import { getStorageValue, setStorageValue } from '@/shared/storage';
 import { applyDesignMode } from './designMode.service';
 import { useTabStore } from '@/stores/tab';
 import { useUiStore } from '@/stores/ui';
-import BaseCard from '@/components/ui/BaseCard.vue';
 import SwitchToggle from '@/components/ui/SwitchToggle.vue';
 import Badge from '@/components/ui/Badge.vue';
 
@@ -44,27 +43,18 @@ async function onToggle(nextValue: boolean): Promise<void> {
 </script>
 
 <template>
-  <BaseCard padding="md" :class="enabled ? 'border-[var(--lex-400)] bg-[#525bff14]' : ''">
+  <section class="p-4 transition-colors" :class="enabled && 'bg-[#525bff0d]'">
     <div class="flex items-center justify-between gap-4">
       <div class="flex items-start gap-3.5">
-        <div
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border transition-colors"
-          :class="
-            enabled
-              ? 'border-[var(--lex-400)] bg-[#525bff28] text-[var(--lex-200)]'
-              : 'border-[var(--line)] bg-[var(--bg-1)] text-[var(--lex-300)]'
-          "
-        >
-          <PenTool class="h-5 w-5" />
-        </div>
+        <PenTool class="mt-0.5 h-5 w-5 shrink-0 text-[var(--lex-300)]" />
         <div>
-          <div class="flex items-center gap-2.5">
+          <div class="flex items-center gap-3">
             <h2 class="text-base font-semibold text-[var(--fg-0)]">Design Mode</h2>
             <Badge :variant="enabled ? 'brand' : 'neutral'">
               {{ enabled ? 'ATIVO' : 'INATIVO' }}
             </Badge>
           </div>
-          <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
+          <p class="mt-1 text-[13px] text-[var(--fg-2)]">
             {{
               enabled
                 ? 'Edição de página ATIVADA — clique em qualquer texto para editar.'
@@ -81,5 +71,5 @@ async function onToggle(nextValue: boolean): Promise<void> {
         @update:model-value="onToggle"
       />
     </div>
-  </BaseCard>
+  </section>
 </template>

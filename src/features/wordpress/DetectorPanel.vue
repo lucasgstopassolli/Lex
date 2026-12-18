@@ -13,7 +13,6 @@ import { useTabStore } from '@/stores/tab';
 import { useSettingsStore } from '@/stores/settings';
 import { useUiStore } from '@/stores/ui';
 import { WORDPRESS_LATEST_ZIP_URL } from './wp.service';
-import BaseCard from '@/components/ui/BaseCard.vue';
 import BaseButton from '@/components/ui/BaseButton.vue';
 import Badge from '@/components/ui/Badge.vue';
 
@@ -63,137 +62,116 @@ function downloadLatestWp(): void {
 </script>
 
 <template>
-  <div class="space-y-4">
-    <BaseCard padding="md">
-      <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3.5">
-          <div
-            class="flex h-12 w-12 items-center justify-center rounded-xl border font-mono-lex text-sm font-bold"
-            :class="
+  <div class="draft-frame">
+    <!-- Cabeçalho do detector -->
+    <div class="flex items-center justify-between gap-3 border-b border-[var(--line)] p-3.5">
+      <div class="space-y-1">
+        <div class="flex items-center gap-3">
+          <h2 class="text-base font-semibold text-[var(--fg-0)]">Detector WordPress</h2>
+          <Badge
+            :variant="
               tabStore.context.detectingWp
-                ? 'border-[var(--line-strong)] bg-[var(--bg-1)] text-[var(--fg-2)]'
+                ? 'neutral'
                 : tabStore.context.isWordPress
-                  ? 'border-[#34d39944] bg-[#34d39918] text-[var(--ok)]'
-                  : 'border-[#fb718544] bg-[#fb718518] text-[var(--err)]'
+                  ? 'success'
+                  : 'danger'
             "
           >
-            WP
-          </div>
-          <div>
-            <div class="flex items-center gap-2.5">
-              <h2 class="text-base font-semibold text-[var(--fg-0)]">Detector WordPress</h2>
-              <Badge
-                :variant="
-                  tabStore.context.detectingWp
-                    ? 'neutral'
-                    : tabStore.context.isWordPress
-                      ? 'success'
-                      : 'danger'
-                "
-              >
-                {{
-                  tabStore.context.detectingWp
-                    ? 'Analisando...'
-                    : tabStore.context.isWordPress
-                      ? 'WordPress Detectado'
-                      : 'Não é WordPress'
-                }}
-              </Badge>
-            </div>
-            <p class="mt-0.5 font-mono-lex text-[13px] text-[var(--fg-2)]">
-              {{ tabStore.context.hostname ?? 'Aba sem domínio HTTP/HTTPS' }}
-            </p>
-          </div>
+            {{
+              tabStore.context.detectingWp
+                ? 'Analisando...'
+                : tabStore.context.isWordPress
+                  ? 'Detectado'
+                  : 'Não detectado'
+            }}
+          </Badge>
         </div>
-
-        <BaseButton
-          variant="secondary"
-          :loading="tabStore.context.detectingWp"
-          :disabled="!tabStore.context.isHttp"
-          @click="tabStore.runWordPressDetection()"
-        >
-          <RefreshCw v-if="!tabStore.context.detectingWp" class="h-4 w-4" />
-          Recarregar
-        </BaseButton>
+        <p class="font-mono-lex text-[13px] text-[var(--fg-2)]">
+          {{ tabStore.context.hostname ?? 'Aba sem domínio HTTP/HTTPS' }}
+        </p>
       </div>
 
-      <div class="mt-4 border-t border-[var(--line)] pt-3">
-        <button
-          type="button"
-          class="flex w-full items-center justify-between py-1 text-[13px] font-semibold text-[var(--fg-2)] hover:text-[var(--fg-0)] cursor-pointer"
-          @click="detailsOpen = !detailsOpen"
-        >
-          <span>Detalhes da inspeção (3 camadas)</span>
-          <ChevronDown
-            class="h-4 w-4 transition-transform"
-            :class="detailsOpen && 'rotate-180'"
-          />
-        </button>
+      <BaseButton
+        variant="secondary"
+        :loading="tabStore.context.detectingWp"
+        :disabled="!tabStore.context.isHttp"
+        @click="tabStore.runWordPressDetection()"
+      >
+        <RefreshCw v-if="!tabStore.context.detectingWp" class="h-4 w-4" />
+        Recarregar
+      </BaseButton>
+    </div>
 
-        <div v-if="detailsOpen" class="mt-2.5 space-y-2">
-          <div
-            v-for="item in checks"
-            :key="item.key"
-            class="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--line)] bg-[var(--bg-1)] px-3.5 py-2.5"
-          >
-            <div class="min-w-0">
-              <div class="text-sm font-semibold text-[var(--fg-0)]">{{ item.label }}</div>
-              <div class="truncate font-mono-lex text-xs text-[var(--fg-3)]">
-                {{ item.hint }}
-              </div>
-            </div>
-            <CheckCircle2 v-if="item.ok" class="h-5 w-5 shrink-0 text-[var(--ok)]" />
-            <HelpCircle v-else class="h-5 w-5 shrink-0 text-[var(--fg-3)]" />
+    <!-- Inspeção em 3 camadas (linhas simples, sem caixas) -->
+    <div class="border-b border-[var(--line)] px-3.5 py-2.5">
+      <button
+        type="button"
+        class="flex w-full items-center justify-between py-1 font-mono-lex text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--fg-3)] hover:text-[var(--fg-1)] cursor-pointer"
+        @click="detailsOpen = !detailsOpen"
+      >
+        <span>Inspeção em 3 camadas</span>
+        <ChevronDown class="h-4 w-4 transition-transform" :class="detailsOpen && 'rotate-180'" />
+      </button>
+
+      <div v-if="detailsOpen" class="mt-2 divide-y divide-[var(--line-subtle)]">
+        <div
+          v-for="item in checks"
+          :key="item.key"
+          class="flex items-center justify-between py-2.5"
+        >
+          <div class="min-w-0">
+            <div class="text-sm font-semibold text-[var(--fg-0)]">{{ item.label }}</div>
+            <div class="truncate font-mono-lex text-xs text-[var(--fg-3)]">{{ item.hint }}</div>
           </div>
+          <CheckCircle2 v-if="item.ok" class="h-5 w-5 shrink-0 text-[var(--ok)]" />
+          <HelpCircle v-else class="h-5 w-5 shrink-0 text-[var(--fg-3)]" />
         </div>
       </div>
-    </BaseCard>
+    </div>
 
-    <div class="grid grid-cols-2 gap-4">
-      <BaseCard padding="md" class="flex flex-col justify-between gap-4">
+    <!-- Rodapé em 2 colunas divididas por linha vertical -->
+    <div class="grid grid-cols-2 divide-x divide-[var(--line)]">
+      <div class="flex flex-col justify-between gap-3 p-3.5">
         <div>
-          <div class="flex items-center gap-2 text-[15px] font-semibold text-[var(--fg-0)]">
+          <div class="flex items-center gap-2 text-sm font-semibold text-[var(--fg-0)]">
             <Sparkles class="h-4 w-4 text-[var(--lex-300)]" />
             Tool Island no wp-admin
           </div>
-          <p class="mt-1.5 text-[13px] text-[var(--fg-2)]">
-            Barra flutuante em <code class="font-mono-lex">edit.php</code> com Editar todos, Ver
-            todos e Ver selecionados.
+          <p class="mt-1 text-[13px] text-[var(--fg-2)]">
+            Barra flutuante em <code class="font-mono-lex">edit.php</code> com ações em massa.
           </p>
         </div>
 
         <div v-if="isOriginAuthorized" class="flex items-center gap-2 text-sm text-[var(--ok)]">
-          <ShieldCheck class="h-5 w-5" />
+          <ShieldCheck class="h-4 w-4" />
           <span>Ativo para este site</span>
         </div>
         <BaseButton
           v-else
           variant="secondary"
-          block
           :disabled="!tabStore.context.origin"
           @click="authorizeCurrentSite"
         >
-          Ativar Tool Island neste site
+          Ativar neste site
         </BaseButton>
-      </BaseCard>
+      </div>
 
-      <BaseCard padding="md" class="flex flex-col justify-between gap-4">
+      <div class="flex flex-col justify-between gap-3 p-3.5">
         <div>
-          <div class="flex items-center gap-2 text-[15px] font-semibold text-[var(--fg-0)]">
+          <div class="flex items-center gap-2 text-sm font-semibold text-[var(--fg-0)]">
             <Download class="h-4 w-4 text-[var(--lex-300)]" />
             WordPress Oficial
           </div>
-          <p class="mt-1.5 text-[13px] text-[var(--fg-2)]">
-            Baixe diretamente o pacote <code class="font-mono-lex">latest.zip</code> mais recente do
-            wordpress.org.
+          <p class="mt-1 text-[13px] text-[var(--fg-2)]">
+            Pacote <code class="font-mono-lex">latest.zip</code> direto do wordpress.org.
           </p>
         </div>
 
-        <BaseButton variant="primary" block @click="downloadLatestWp">
+        <BaseButton variant="primary" @click="downloadLatestWp">
           <Download class="h-4 w-4" />
           Baixar latest.zip
         </BaseButton>
-      </BaseCard>
+      </div>
     </div>
   </div>
 </template>

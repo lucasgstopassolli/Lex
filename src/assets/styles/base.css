@@ -22,7 +22,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--lex-400);
+    outline: 1px solid var(--lex-400);
     outline-offset: 2px;
   }
 
@@ -44,20 +44,84 @@
   }
 }
 
-/* Fundo clean com gradiente muito sutil */
+/* Fundo plano e limpo */
 .lex-backdrop {
   background-color: var(--bg-0);
-  background-image: radial-gradient(
-    720px 260px at 50% -110px,
-    rgba(82, 91, 255, 0.12),
-    transparent 70%
-  );
 }
 
-/* Scrollbar discreta */
+/* =========================================================
+   Sistema arquitetônico de linhas que excedem as bordas
+   ========================================================= */
+.draft-frame {
+  position: relative;
+  background: transparent;
+}
+
+/* Linhas horizontais (topo e base) estendidas além das bordas laterais */
+.draft-frame::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--draft-overhang) * -1);
+  right: calc(var(--draft-overhang) * -1);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  pointer-events: none;
+}
+
+/* Linhas verticais (esquerda e direita) estendidas além do topo e base */
+.draft-frame::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--draft-overhang) * -1);
+  bottom: calc(var(--draft-overhang) * -1);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  pointer-events: none;
+}
+
+.draft-frame--accent::before {
+  border-top-color: var(--line-strong);
+  border-bottom-color: var(--line-strong);
+}
+
+.draft-frame--accent::after {
+  border-left-color: var(--line-strong);
+  border-right-color: var(--line-strong);
+}
+
+/* Linha divisória horizontal que se estende além das margens */
+.draft-rule {
+  position: relative;
+  border-top: 1px solid var(--line);
+}
+
+.draft-rule::before,
+.draft-rule::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  width: var(--draft-overhang);
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+
+.draft-rule::before {
+  left: calc(var(--draft-overhang) * -1);
+}
+
+.draft-rule::after {
+  right: calc(var(--draft-overhang) * -1);
+}
+
+/* Scrollbar mínima */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -65,8 +129,8 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(165, 177, 255, 0.18);
-  border-radius: 999px;
+  background: rgba(165, 177, 255, 0.16);
+  border-radius: 0px;
 }
 
 ::-webkit-scrollbar-thumb:hover {

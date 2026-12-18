@@ -16,11 +16,11 @@ defineEmits<{
 
 <template>
   <article
-    class="flex items-center gap-3.5 rounded-[var(--radius-md)] border border-[var(--line)] bg-[var(--bg-2)] p-4 transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--bg-3)]"
+    class="flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-white/[0.025]"
   >
     <div
-      class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-mono-lex text-xs font-bold text-white"
-      :style="{ backgroundColor: plugin.accent }"
+      class="flex h-10 w-10 shrink-0 items-center justify-center border border-[var(--line)] font-mono-lex text-xs font-bold"
+      :style="{ color: plugin.accent, borderColor: `${plugin.accent}55` }"
       aria-hidden="true"
     >
       {{ plugin.initials }}
@@ -30,7 +30,7 @@ defineEmits<{
       <h3 class="truncate text-sm font-semibold text-[var(--fg-0)]" :title="plugin.name">
         {{ plugin.name }}
       </h3>
-      <p class="mt-1 line-clamp-2 text-[13px] leading-snug text-[var(--fg-2)]">
+      <p class="mt-0.5 line-clamp-1 text-[13px] text-[var(--fg-2)]">
         {{ plugin.description }}
       </p>
     </div>
@@ -38,7 +38,7 @@ defineEmits<{
     <div class="flex shrink-0 items-center gap-2">
       <IconButton
         label="Visualizar plugin no wp-admin"
-        variant="surface"
+        variant="ghost"
         size="sm"
         :disabled="busy"
         @click="$emit('view', plugin)"
@@ -47,7 +47,7 @@ defineEmits<{
       </IconButton>
       <IconButton
         label="Instalar plugin"
-        variant="primary"
+        variant="surface"
         size="sm"
         :disabled="busy"
         @click="$emit('install', plugin)"

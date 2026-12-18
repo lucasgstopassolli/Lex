@@ -1,6 +1,5 @@
-import '@fontsource-variable/quicksand';
+import '@fontsource-variable/montserrat';
 import '@fontsource-variable/jetbrains-mono';
-import '@fontsource/fleur-de-leah';
 import '@/assets/styles/base.css';
 
 import { createApp } from 'vue';

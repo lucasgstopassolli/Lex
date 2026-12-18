@@ -65,7 +65,7 @@ onBeforeUnmount(() => {
     <div class="flex min-w-0 flex-1 flex-col">
       <TopBar />
 
-      <main class="flex-1 overflow-y-auto p-5">
+      <main class="flex-1 overflow-y-auto px-5 py-4">
         <RouterView />
       </main>
 

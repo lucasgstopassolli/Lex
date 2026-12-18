@@ -1,5 +1,5 @@
 :root {
-  /* Marca Lex (índigo limpo e equilibrado) */
+  /* Marca Lex */
   --lex-50: #f2f4ff;
   --lex-100: #e6e9ff;
   --lex-200: #cfd6ff;
@@ -9,19 +9,23 @@
   --lex-600: #3d45eb;
   --lex-900: #1b2069;
 
-  /* Superfícies (escuro clean, sem excesso de contraste duro) */
+  /* Superfícies minimalistas (quase planas — hierarquia por linhas, não caixas) */
   --bg-0: #070911;
-  --bg-1: #0c0f1c;
-  --bg-2: #111526;
-  --bg-3: #171c33;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-strong: rgba(255, 255, 255, 0.14);
+  --bg-1: #090c16;
+  --bg-2: #0c101d;
+  --bg-3: #13182b;
+
+  /* Linhas arquitetônicas */
+  --line: rgba(165, 177, 255, 0.14);
+  --line-strong: rgba(165, 177, 255, 0.28);
+  --line-subtle: rgba(165, 177, 255, 0.08);
+  --draft-overhang: 10px;
 
   /* Texto */
   --fg-0: #f4f6ff;
   --fg-1: #ced3ec;
-  --fg-2: #949cc4;
-  --fg-3: #6c749e;
+  --fg-2: #8e96be;
+  --fg-3: #616991;
 
   /* Semânticas */
   --ok: #34d399;
@@ -30,16 +34,16 @@
   --info: #60a5fa;
 
   /* Forma / movimento */
-  --radius-sm: 10px;
-  --radius-md: 14px;
-  --radius-lg: 18px;
-  --shadow-1: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --shadow-1: 0 12px 32px rgba(0, 0, 0, 0.45);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur-1: 140ms;
   --dur-2: 220ms;
 
   /* Tipografia */
-  --font-ui: 'Quicksand Variable', 'Quicksand', system-ui, -apple-system, sans-serif;
+  --font-ui: 'Montserrat Variable', 'Montserrat', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-brand: 'Fleur De Leah', cursive;
+  --font-brand: 'Montserrat Variable', 'Montserrat', system-ui, -apple-system, sans-serif;
 }

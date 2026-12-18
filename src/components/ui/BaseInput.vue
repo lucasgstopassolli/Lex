@@ -37,13 +37,13 @@ const hasSuffix = computed(() => Boolean(slots.suffix));
 
 <template>
   <label class="block w-full">
-    <span v-if="label" class="mb-1.5 block text-[13px] font-medium text-[var(--fg-1)]">
+    <span v-if="label" class="mb-1.5 block text-[13px] font-medium text-[var(--fg-2)]">
       {{ label }}
     </span>
     <div class="relative flex items-center">
       <div
         v-if="hasPrefix"
-        class="pointer-events-none absolute left-3.5 flex items-center text-[var(--fg-3)]"
+        class="pointer-events-none absolute left-3 flex items-center text-[var(--fg-3)]"
       >
         <slot name="prefix" />
       </div>
@@ -55,7 +55,7 @@ const hasSuffix = computed(() => Boolean(slots.suffix));
         :placeholder="placeholder"
         :readonly="props.readonly"
         :disabled="disabled"
-        class="h-11 w-full rounded-[var(--radius-sm)] border border-[var(--line-strong)] bg-[var(--bg-1)] px-3.5 text-sm text-[var(--fg-0)] placeholder:text-[var(--fg-3)] transition-colors focus:border-[var(--lex-400)] focus:outline-none disabled:opacity-50"
+        class="h-11 w-full border-b border-[var(--line-strong)] bg-white/[0.02] px-3 text-sm text-[var(--fg-0)] placeholder:text-[var(--fg-3)] transition-colors focus:border-[var(--lex-400)] focus:bg-white/[0.04] focus:outline-none disabled:opacity-50"
         :class="[
           mono && 'font-mono-lex text-[13px]',
           hasPrefix && 'pl-10',
@@ -65,7 +65,7 @@ const hasSuffix = computed(() => Boolean(slots.suffix));
         @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
         @change="$emit('change', ($event.target as HTMLInputElement).value)"
       />
-      <div v-if="hasSuffix" class="absolute right-1.5 flex items-center">
+      <div v-if="hasSuffix" class="absolute right-1 flex items-center">
         <slot name="suffix" />
       </div>
     </div>

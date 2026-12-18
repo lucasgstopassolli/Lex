@@ -19,7 +19,7 @@ const ISLAND_STYLES = `
 .lex-trigger {
   width: 52px;
   height: 52px;
-  border-radius: 999px;
+  border-radius: 0px;
   border: 1px solid rgba(169, 181, 255, 0.35);
   background: rgba(8, 10, 19, 0.92);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(66, 74, 255, 0.3) inset;
@@ -39,7 +39,7 @@ const ISLAND_STYLES = `
   align-items: center;
   gap: 6px;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: 0px;
   border: 1px solid rgba(169, 181, 255, 0.25);
   background: rgba(8, 10, 19, 0.94);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
@@ -57,7 +57,7 @@ const ISLAND_STYLES = `
   font-size: 12px;
   font-weight: 600;
   padding: 7px 12px;
-  border-radius: 8px;
+  border-radius: 0px;
   cursor: pointer;
   white-space: nowrap;
   transition: background 120ms ease, border-color 120ms ease;
@@ -72,7 +72,7 @@ const ISLAND_STYLES = `
   background: rgba(8, 10, 19, 0.95);
   border: 1px solid rgba(169, 181, 255, 0.25);
   padding: 5px 10px;
-  border-radius: 8px;
+  border-radius: 0px;
 }
 `;
 

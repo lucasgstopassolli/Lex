@@ -13,12 +13,12 @@ withDefaults(
 
 <template>
   <div
-    class="rounded-[var(--radius-md)] border border-[var(--line)] transition-colors duration-[var(--dur-1)]"
+    class="draft-frame"
     :class="[
-      elevated ? 'bg-[var(--bg-2)] shadow-[var(--shadow-1)]' : 'bg-[var(--bg-2)]',
-      padding === 'sm' && 'p-4',
-      padding === 'md' && 'p-5',
-      padding === 'lg' && 'p-6',
+      elevated && 'draft-frame--accent bg-[var(--bg-1)]/60',
+      padding === 'sm' && 'p-3',
+      padding === 'md' && 'p-3.5',
+      padding === 'lg' && 'p-4',
     ]"
   >
     <slot />
