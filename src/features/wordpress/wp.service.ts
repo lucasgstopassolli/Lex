@@ -1,6 +1,6 @@
 import type { PluginCatalogItem, WordPressDetectionResult } from '@/types/models';
 import { executeInTab, getActiveTab, getActiveTabUrl, waitForTabComplete } from '@/shared/chrome/tabs';
-import { getWordPressBaseUrl } from '@/shared/url';
+import { extractWordPressBaseUrlFromSignals, getWordPressBaseUrl } from '@/shared/url';
 
 const PULSE_CSS = `
 @keyframes lexPulseAnimation {
@@ -20,21 +20,77 @@ export const WORDPRESS_LATEST_ZIP_URL = 'https://wordpress.org/latest.zip';
 export async function detectWordPressInTab(
   tabId: number,
 ): Promise<WordPressDetectionResult | null> {
-  return executeInTab<WordPressDetectionResult>({
+  const domResult = await executeInTab<{
+    meta: boolean;
+    api: boolean;
+    dir: boolean;
+    currentUrl: string;
+    apiHref: string | null;
+    editUriHref: string | null;
+    assetUrls: string[];
+  }>({
     tabId,
     func: () => {
       const meta = Boolean(
         document.querySelector('meta[name="generator"][content*="WordPress"]'),
       );
-      const api = Boolean(document.querySelector('link[rel="https://api.w.org/"]'));
-      const dir = Boolean(
-        document.querySelector(
+      const apiEl = document.querySelector<HTMLLinkElement>('link[rel="https://api.w.org/"]');
+      const editUriEl = document.querySelector<HTMLLinkElement>('link[rel="EditURI"]');
+      const assetEls = Array.from(
+        document.querySelectorAll<HTMLElement>(
           'link[href*="/wp-content/"], link[href*="/wp-includes/"], script[src*="/wp-content/"], script[src*="/wp-includes/"]',
         ),
       );
-      return { meta, api, dir };
+      const assetUrls = assetEls
+        .slice(0, 20)
+        .map((el) => el.getAttribute('href') || el.getAttribute('src') || '')
+        .filter(Boolean);
+
+      return {
+        meta,
+        api: Boolean(apiEl),
+        dir: assetUrls.length > 0,
+        currentUrl: window.location.href,
+        apiHref: apiEl?.getAttribute('href') ?? null,
+        editUriHref: editUriEl?.getAttribute('href') ?? null,
+        assetUrls,
+      };
     },
   });
+
+  if (!domResult) return null;
+
+  const isWp = domResult.meta || domResult.api || domResult.dir;
+  const wpBaseUrl = isWp
+    ? extractWordPressBaseUrlFromSignals({
+        currentUrl: domResult.currentUrl,
+        apiHref: domResult.apiHref,
+        editUriHref: domResult.editUriHref,
+        assetUrls: domResult.assetUrls,
+      })
+    : null;
+
+  return {
+    meta: domResult.meta,
+    api: domResult.api,
+    dir: domResult.dir,
+    wpBaseUrl,
+  };
+}
+
+export async function resolveActiveWordPressBaseUrl(): Promise<string> {
+  const tab = await getActiveTab();
+  const tabUrl = await getActiveTabUrl();
+  if (!tab?.id || !tabUrl) return '';
+
+  try {
+    const detection = await detectWordPressInTab(tab.id);
+    if (detection?.wpBaseUrl) return detection.wpBaseUrl;
+  } catch {
+    // Fallback to URL-based detection
+  }
+
+  return getWordPressBaseUrl(tabUrl);
 }
 
 export function buildPluginSearchPath(plugin: PluginCatalogItem): string {
@@ -48,10 +104,10 @@ export type PluginActionOutcome =
 
 export async function viewPluginInWpAdmin(
   plugin: PluginCatalogItem,
+  knownWpBase?: string | null,
 ): Promise<PluginActionOutcome> {
   try {
-    const tabUrl = await getActiveTabUrl();
-    const wpBase = getWordPressBaseUrl(tabUrl);
+    const wpBase = knownWpBase || (await resolveActiveWordPressBaseUrl());
     if (!wpBase) return { ok: false, errorKey: 'domainNotAvailable' };
 
     const tab = await getActiveTab();
@@ -101,10 +157,10 @@ export async function viewPluginInWpAdmin(
 
 export async function installPluginInWpAdmin(
   plugin: PluginCatalogItem,
+  knownWpBase?: string | null,
 ): Promise<PluginActionOutcome> {
   try {
-    const tabUrl = await getActiveTabUrl();
-    const wpBase = getWordPressBaseUrl(tabUrl);
+    const wpBase = knownWpBase || (await resolveActiveWordPressBaseUrl());
     if (!wpBase) return { ok: false, errorKey: 'domainNotAvailable' };
 
     const tab = await getActiveTab();

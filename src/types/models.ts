@@ -18,6 +18,7 @@ export interface WordPressDetectionResult {
   meta: boolean;
   api: boolean;
   dir: boolean;
+  wpBaseUrl: string | null;
 }
 
 export interface PluginCatalogItem {
@@ -50,6 +51,7 @@ export interface ActiveTabContext {
   favIconUrl: string | null;
   isHttp: boolean;
   wpDetection: WordPressDetectionResult | null;
+  wpBaseUrl: string | null;
   isWordPress: boolean;
   detectingWp: boolean;
 }

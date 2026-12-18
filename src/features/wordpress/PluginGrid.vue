@@ -32,7 +32,7 @@ async function handleInstall(plugin: PluginCatalogItem): Promise<void> {
   busySlug.value = plugin.slug;
   const dismiss = ui.notify('downloadPlugin');
   try {
-    const res = await installPluginInWpAdmin(plugin);
+    const res = await installPluginInWpAdmin(plugin, tabStore.context.wpBaseUrl);
     dismiss();
     if (!res.ok) ui.notify(res.errorKey);
   } finally {
@@ -44,7 +44,7 @@ async function handleView(plugin: PluginCatalogItem): Promise<void> {
   busySlug.value = plugin.slug;
   const dismiss = ui.notify('searchPlugin');
   try {
-    const res = await viewPluginInWpAdmin(plugin);
+    const res = await viewPluginInWpAdmin(plugin, tabStore.context.wpBaseUrl);
     dismiss();
     if (!res.ok) ui.notify(res.errorKey);
   } finally {

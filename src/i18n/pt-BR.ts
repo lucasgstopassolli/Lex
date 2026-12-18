@@ -163,6 +163,30 @@ export const alerts = {
     message: 'O arquivo selecionado não é um JSON válido de notas.',
     durationMs: 3500,
   },
+  pluginActivated: {
+    variant: 'success',
+    title: 'Plugin ativado',
+    message: 'Status atualizado no WordPress.',
+    durationMs: 2200,
+  },
+  pluginDeactivated: {
+    variant: 'info',
+    title: 'Plugin desativado',
+    message: 'Status atualizado no WordPress.',
+    durationMs: 2200,
+  },
+  pluginDeleted: {
+    variant: 'success',
+    title: 'Plugin excluído',
+    message: 'Plugin removido do WordPress.',
+    durationMs: 2500,
+  },
+  pluginActionError: {
+    variant: 'error',
+    title: 'Falha na ação',
+    message: 'Verifique se você ainda está logado como administrador no wp-admin.',
+    durationMs: 3500,
+  },
 } satisfies Record<string, AlertDefinition>;
 
 export type AlertKey = keyof typeof alerts;

@@ -1,5 +1,6 @@
-import { executeInTab, getActiveTab, getActiveTabUrl, waitForTabComplete } from '@/shared/chrome/tabs';
-import { ensureSlash, getWordPressBaseUrl } from '@/shared/url';
+import { executeInTab, getActiveTab, waitForTabComplete } from '@/shared/chrome/tabs';
+import { ensureSlash } from '@/shared/url';
+import { resolveActiveWordPressBaseUrl } from './wp.service';
 
 export interface RedirectPayload {
   id: number;
@@ -63,10 +64,10 @@ export type CreateRedirectOutcome =
 export async function createWordPressRedirect(
   inputUrl: string,
   outputUrl: string,
+  knownWpBase?: string | null,
 ): Promise<CreateRedirectOutcome> {
   try {
-    const tabUrl = await getActiveTabUrl();
-    const wpBase = getWordPressBaseUrl(tabUrl);
+    const wpBase = knownWpBase || (await resolveActiveWordPressBaseUrl());
     if (!wpBase) return { ok: false, errorKey: 'domainNotAvailable' };
 
     const tab = await getActiveTab();

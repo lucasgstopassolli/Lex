@@ -4,7 +4,7 @@ import { ArrowLeftRight, AlertTriangle, Globe, ShieldAlert } from 'lucide-vue-ne
 import { useTabStore } from '@/stores/tab';
 import { useSettingsStore } from '@/stores/settings';
 import { useUiStore } from '@/stores/ui';
-import { ensureSlash, getWordPressBaseUrl, parseHttpUrl } from '@/shared/url';
+import { ensureSlash, getPathRelativeToWpBase, getWordPressBaseUrl, parseHttpUrl } from '@/shared/url';
 import { hasHostPermission } from '@/shared/chrome/permissions';
 import { checkRedirectionPluginActive, createWordPressRedirect } from './redirection.service';
 import BaseCard from '@/components/ui/BaseCard.vue';
@@ -38,10 +38,10 @@ async function checkStatus(): Promise<void> {
     return;
   }
 
-  const wpBase = getWordPressBaseUrl(parsed);
+  const wpBase = tabStore.context.wpBaseUrl || getWordPressBaseUrl(parsed);
   domain.value = wpBase;
   fullUrl.value = ensureSlash(parsed.href);
-  inputUrl.value = parsed.pathname;
+  inputUrl.value = getPathRelativeToWpBase(parsed, wpBase);
   if (!outputUrl.value) outputUrl.value = '/';
 
   const permitted = await hasHostPermission(parsed.origin);
@@ -75,7 +75,11 @@ async function handleSubmit(): Promise<void> {
   submitting.value = true;
   const dismiss = ui.notify('waitRedirect');
   try {
-    const res = await createWordPressRedirect(inputUrl.value.trim(), outputUrl.value.trim());
+    const res = await createWordPressRedirect(
+      inputUrl.value.trim(),
+      outputUrl.value.trim(),
+      domain.value,
+    );
     dismiss();
     if (res.ok) {
       ui.notify('redirectSuccess');

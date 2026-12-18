@@ -15,6 +15,7 @@ export const useTabStore = defineStore('tab', () => {
     favIconUrl: null,
     isHttp: false,
     wpDetection: null,
+    wpBaseUrl: null,
     isWordPress: false,
     detectingWp: false,
   });
@@ -38,6 +39,7 @@ export const useTabStore = defineStore('tab', () => {
       context.pathname = null;
       context.isHttp = false;
       context.wpDetection = null;
+      context.wpBaseUrl = null;
       context.isWordPress = false;
     }
 
@@ -49,6 +51,7 @@ export const useTabStore = defineStore('tab', () => {
   async function runWordPressDetection(): Promise<void> {
     if (!context.isHttp || context.tabId === null) {
       context.wpDetection = null;
+      context.wpBaseUrl = null;
       context.isWordPress = false;
       return;
     }
@@ -57,9 +60,11 @@ export const useTabStore = defineStore('tab', () => {
     try {
       const result = await detectWordPressInTab(context.tabId);
       context.wpDetection = result;
+      context.wpBaseUrl = result?.wpBaseUrl ?? null;
       context.isWordPress = Boolean(result && (result.meta || result.api || result.dir));
     } catch {
       context.wpDetection = null;
+      context.wpBaseUrl = null;
       context.isWordPress = false;
     } finally {
       context.detectingWp = false;

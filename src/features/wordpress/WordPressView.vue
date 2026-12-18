@@ -29,15 +29,15 @@ function switchTab(tab: string): void {
       <div>
         <h1 class="text-xl font-bold tracking-tight text-[var(--fg-0)]">WordPress</h1>
         <p class="mt-0.5 text-[13px] text-[var(--fg-2)]">
-          Diagnóstico, catálogo de plugins e Redirect 301
+          Saúde do site, gerenciamento de plugins e Redirect 301
         </p>
       </div>
 
       <SegmentedControl
         :model-value="activeTab"
         :options="[
-          { value: 'overview', label: 'Visão geral' },
-          { value: 'plugins', label: 'Plugins', badge: pluginsCatalog.length },
+          { value: 'overview', label: 'Gerenciamento' },
+          { value: 'plugins', label: 'Catálogo', badge: pluginsCatalog.length },
           { value: 'redirection', label: 'Redirect' },
         ]"
         @update:model-value="switchTab"
