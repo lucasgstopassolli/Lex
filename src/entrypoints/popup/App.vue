@@ -42,8 +42,9 @@ function onGlobalKeydown(event: KeyboardEvent): void {
   if (event.key === '1') void router.push('/');
   else if (event.key === '2') void router.push('/wordpress');
   else if (event.key === '3') void router.push('/design');
-  else if (event.key === '4') void router.push('/tools');
-  else if (event.key === '5') void openExtensionPage('notes.html');
+  else if (event.key === '4') void router.push('/css');
+  else if (event.key === '5') void router.push('/tools');
+  else if (event.key === '6') void openExtensionPage('notes.html');
 }
 
 onMounted(() => {

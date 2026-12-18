@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Home, Globe, Palette, Wrench, StickyNote, Settings } from 'lucide-vue-next';
+import { Home, Globe, Palette, Code2, Wrench, StickyNote, Settings } from 'lucide-vue-next';
 import whiteHoleUrl from '@/assets/img/white-hole.svg';
 import { openExtensionPage } from '@/shared/chrome/tabs';
 
@@ -25,8 +25,15 @@ const navItems = [
     icon: Palette,
   },
   {
+    key: 'css',
+    label: 'CSS (4)',
+    to: '/css',
+    match: (p: string) => p.startsWith('/css'),
+    icon: Code2,
+  },
+  {
     key: 'tools',
-    label: 'Ferramentas (4)',
+    label: 'Ferramentas (5)',
     to: '/tools',
     match: (p: string) => p.startsWith('/tools'),
     icon: Wrench,
@@ -82,7 +89,7 @@ function openNotes(): void {
 
         <button
           type="button"
-          title="Lex Note (5)"
+          title="Lex Note (6)"
           aria-label="Abrir Lex Note em nova aba"
           class="flex h-11 w-full items-center justify-center text-[var(--fg-2)] transition-colors duration-[var(--dur-1)] hover:bg-white/[0.04] hover:text-[var(--fg-0)] cursor-pointer"
           @click="openNotes"

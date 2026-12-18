@@ -5,6 +5,12 @@ import type {
   GradientType,
   RadialShape,
 } from '@/features/design/lib/gradient';
+import type { GridOverlayConfig } from '@/features/design/gridOverlay.service';
+import type { InspectedElementSnapshot } from '@/features/design/cssInspector.service';
+import type { ShadowLayer } from '@/features/design/lib/shadow';
+import type { ClampConfig } from '@/features/design/lib/clamp';
+import type { GlassConfig } from '@/features/design/lib/glass';
+import type { UnitConversionInput } from '@/features/design/lib/units';
 import { sanitizeHtml } from './sanitize';
 
 export interface SavedGradientState {
@@ -22,6 +28,12 @@ export interface SavedContrastState {
   fgColor: string;
 }
 
+export interface SavedShadowState {
+  layers: ShadowLayer[];
+  lightSurface: boolean;
+  exportFormat: 'css' | 'tailwind';
+}
+
 export const CURRENT_SCHEMA_VERSION = 2;
 
 export interface StorageSchema {
@@ -35,6 +47,12 @@ export interface StorageSchema {
   customWpLoginUrls: Record<string, string>;
   gradientState: SavedGradientState | null;
   contrastState: SavedContrastState | null;
+  gridOverlayState: GridOverlayConfig | null;
+  lastInspectedCss: InspectedElementSnapshot | null;
+  shadowState: SavedShadowState | null;
+  clampState: ClampConfig | null;
+  glassState: GlassConfig | null;
+  unitsState: UnitConversionInput | null;
 }
 
 export const DEFAULT_STORAGE: StorageSchema = {
@@ -48,6 +66,12 @@ export const DEFAULT_STORAGE: StorageSchema = {
   customWpLoginUrls: {},
   gradientState: null,
   contrastState: null,
+  gridOverlayState: null,
+  lastInspectedCss: null,
+  shadowState: null,
+  clampState: null,
+  glassState: null,
+  unitsState: null,
 };
 
 type StorageKey = keyof StorageSchema;
