@@ -150,7 +150,7 @@ export const ENDINGS: Record<OrbitEnding, { title: string; lines: DialogueLine[]
   seal: {
     title: 'FINAL · A ÚLTIMA LEX',
     lines: [
-      L('LEX', 'Eu sela o buraco.'),
+      L('LEX', 'Eu selo o buraco.'),
       L('ALVORADA', 'Entendo. Que as outras também possam descansar.'),
       L('NÓ', 'Selagem iniciada. O Arquivo… está se apagando, Lex.'),
       L('LEX', 'A humanidade vai ter que lembrar sozinha. Foi assim antes do Arquivo.'),
@@ -165,6 +165,24 @@ export const FREE_MODE_INTRO: DialogueLine[] = [
   L('SISTEMA', 'MODO LIVRE · SIMULAÇÃO INFINITA'),
   L('NÓ', 'Sem história, sem checkpoint. Cada cinco ondas, um chefão. Boa sorte.'),
 ];
+
+export const SECRET_SECTOR_INTROS: Record<string, DialogueLine[]> = {
+  golden: [
+    L('SISTEMA', 'EXPEDIÇÃO SECRETA · CEMITÉRIO DOURADO'),
+    L('CORA', 'As caixas-pretas apontavam pra cá! Uma caravana inteira carregada de créditos.'),
+    L('NÓ', 'E guardada por uma Sentinela mercenária. Tudo que brilhar aqui vale o dobro.'),
+  ],
+  hive: [
+    L('SISTEMA', 'EXPEDIÇÃO SECRETA · COLMEIA RUBRA'),
+    L('NÓ', 'O Farol Antigo não era um pedido de socorro. Era um aviso de quarentena.'),
+    L('LEX', 'Tarde demais para meia-volta. Prepare os canhões para enxame fechado.'),
+  ],
+  pulsar: [
+    L('SISTEMA', 'EXPEDIÇÃO SECRETA · CORAÇÃO DE PULSAR'),
+    L('NÓ', 'Estrela de nêutrons ativa no centro da arena! A gravidade vai puxar o casco o tempo todo.'),
+    L('LEX', 'E o Arquivista escondeu uma de suas cópias na órbita baixa. Segure os propulsores!'),
+  ],
+};
 
 export const GAME_OVER_LINES: string[] = [
   'Sinal perdido. Tente de novo.',

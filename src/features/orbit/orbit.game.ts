@@ -13,9 +13,12 @@ import {
   type ShardTier,
 } from '@/features/orbit/orbit.engine';
 import {
+  ACHIEVEMENTS,
   BOSS_DEFS,
   ENEMY_DEFS,
   POWER_DEFS,
+  RANDOM_EVENTS,
+  SECRET_SECTORS,
   SECTORS,
   WEAPONS,
   planFreeWave,
@@ -23,11 +26,13 @@ import {
   type DroneId,
   type EnemyKind,
   type PowerKind,
+  type RandomEventKind,
+  type SecretSectorDef,
   type SectorDef,
   type WaveSpec,
   type WeaponDef,
 } from '@/features/orbit/orbit.data';
-import { OrbitSynth } from '@/features/orbit/orbit.audio';
+import { OrbitSynth, type MusicTheme } from '@/features/orbit/orbit.audio';
 import {
   buildNebula,
   clearRockCache,
@@ -36,15 +41,34 @@ import {
   getSprite,
   ROCK_CELL,
 } from '@/features/orbit/orbit.sprites';
-import { droneLevel, upgradeLevel, type OrbitSave } from '@/features/orbit/orbit.save';
+import {
+  claimCampaignCore,
+  droneLevel,
+  hasCampaignCoreSource,
+  unlockAchievement,
+  upgradeLevel,
+  type OrbitSave,
+} from '@/features/orbit/orbit.save';
 
-export type GameMode = 'attract' | 'campaign' | 'free';
+export type GameMode = 'attract' | 'campaign' | 'free' | 'expedition';
 type Phase = 'attract' | 'wave' | 'bossIntro' | 'boss' | 'bossDying' | 'cleared' | 'over';
+
+export interface ActiveEventHud {
+  kind: RandomEventKind;
+  name: string;
+  instruction: string;
+  color: string;
+  progress: number;
+  timeLeft: number;
+  hasCore: boolean;
+}
 
 export interface HudState {
   mode: GameMode;
   score: number;
   credits: number;
+  cores: number;
+  showCores: boolean;
   hull: number;
   hullMax: number;
   lives: number;
@@ -54,6 +78,14 @@ export interface HudState {
   nova: number;
   hyperReady: number;
   powers: { kind: PowerKind; left: number }[];
+  activeEvent: ActiveEventHud | null;
+}
+
+export interface OrbitToast {
+  title: string;
+  subtitle: string;
+  badge: string;
+  color: string;
 }
 
 export interface GameCallbacks {
@@ -61,7 +93,10 @@ export interface GameCallbacks {
   onBossIntro(id: BossId, mode: GameMode): void;
   onSectorClear(sector: number): void;
   onFreeBossCleared(wave: number): void;
-  onGameOver(info: { score: number; wave: number; mode: GameMode }): void;
+  onExpeditionClear(sector: SecretSectorDef, reward: number): void;
+  onGameOver(info: { score: number; wave: number; mode: GameMode; label: string }): void;
+  onToast(toast: OrbitToast): void;
+  onMusicChange(theme: MusicTheme, variant?: number): void;
   onSaveDirty(): void;
 }
 
@@ -170,6 +205,21 @@ interface Star {
   tw: number;
 }
 
+interface ActiveEvent {
+  kind: RandomEventKind;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  ttl: number;
+  maxTtl: number;
+  progress: number;
+  goal: number;
+  spawnTick: number;
+  failed: boolean;
+  coreSourceId: string | null;
+}
+
 const BOSS_SCALE: Record<BossId, number> = {
   colosso: 5,
   ceifeira: 4,
@@ -181,10 +231,10 @@ const BOSS_SCALE: Record<BossId, number> = {
 const POWER_WEIGHTS: [PowerKind, number][] = [
   ['triple', 22],
   ['rapid', 22],
-  ['shield', 18],
+  ['shield', 19],
   ['overdrive', 14],
-  ['nova', 8],
-  ['repair', 16],
+  ['nova', 7],
+  ['repair', 18],
 ];
 
 const rand = (a: number, b: number): number => a + Math.random() * (b - a);
@@ -192,7 +242,13 @@ const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(
 
 export class OrbitGame {
   public mode: GameMode = 'attract';
-  public keys: OrbitControls = { left: false, right: false, thrust: false, fire: false, hyperspace: false };
+  public keys: OrbitControls = {
+    left: false,
+    right: false,
+    thrust: false,
+    fire: false,
+    hyperspace: false,
+  };
   public mouseFiring = false;
   public score = 0;
 
@@ -211,6 +267,7 @@ export class OrbitGame {
   private phase: Phase = 'attract';
 
   private sectorIdx = 0;
+  private secretSector: SecretSectorDef | null = null;
   private waveIdx = 0;
   private freeWave = 0;
   private bossLoop = 0;
@@ -225,9 +282,19 @@ export class OrbitGame {
   private nextExtraLife = 12000;
 
   private ship: OrbitShip = {
-    x: 550, y: 350, vx: 0, vy: 0, angle: -Math.PI / 2, radius: 13,
-    shieldTime: 3, invulnTime: 0, hyperspaceCooldown: 0, fireCooldown: 0,
-    alive: true, respawnTimer: 0, thrusting: false,
+    x: 550,
+    y: 350,
+    vx: 0,
+    vy: 0,
+    angle: -Math.PI / 2,
+    radius: 13,
+    shieldTime: 3,
+    invulnTime: 0,
+    hyperspaceCooldown: 0,
+    fireCooldown: 0,
+    alive: true,
+    respawnTimer: 0,
+    thrusting: false,
   };
   private hull = 3;
   private hullMax = 3;
@@ -235,6 +302,7 @@ export class OrbitGame {
   private thrustTick = 0;
 
   private shards: OrbitShard[] = [];
+  private meteorIds = new Set<number>();
   private shardFlash = new Map<number, number>();
   private enemies: Enemy[] = [];
   private mines: Mine[] = [];
@@ -245,7 +313,14 @@ export class OrbitGame {
   private rings: Ring[] = [];
   private drones: DroneInst[] = [];
   private boss: Boss | null = null;
-  private powers: Record<'triple' | 'rapid' | 'overdrive', number> = { triple: 0, rapid: 0, overdrive: 0 };
+  private activeEvent: ActiveEvent | null = null;
+  private pendingEventTimer = -1;
+  private pendingEventForceCore: string | null = null;
+  private powers: Record<'triple' | 'rapid' | 'overdrive', number> = {
+    triple: 0,
+    rapid: 0,
+    overdrive: 0,
+  };
 
   private stats = {
     damage: 1,
@@ -253,9 +328,12 @@ export class OrbitGame {
     accel: 285,
     maxSpeed: 360,
     hyperCd: 3.5,
-    magnet: 70,
-    luck: 0.08,
+    hyperShield: 1.3,
+    magnet: 85,
+    luck: 0.09,
     creditMult: 1,
+    startingLives: 3,
+    waveHeal: 1,
   };
   private weapon: WeaponDef = WEAPONS[0] as WeaponDef;
 
@@ -310,7 +388,6 @@ export class OrbitGame {
     return this.paused;
   }
 
-  /** Congela a simulação (diálogos/loja) sem esconder a cena. */
   public setFrozen(f: boolean): void {
     this.frozen = f;
   }
@@ -321,26 +398,51 @@ export class OrbitGame {
 
   /* ----------------------------- Estatísticas ------------------------- */
 
+  private hasActiveRelic(id: string): boolean {
+    return this.mode === 'campaign' && this.save.campaign.relics.includes(id);
+  }
+
   public refreshStats(): void {
     const s = this.save;
     this.weapon = WEAPONS.find((w) => w.id === s.weapon) ?? (WEAPONS[0] as WeaponDef);
     const lv = (id: string): number => upgradeLevel(s, id);
-    this.stats.damage = 1 + 0.25 * lv('cannon');
-    this.stats.rate = 1 + 0.08 * lv('rate');
-    this.stats.accel = 285 * (1 + 0.06 * lv('thrust'));
-    this.stats.maxSpeed = 360 * (1 + 0.06 * lv('thrust'));
-    this.stats.hyperCd = 3.5 - 0.4 * lv('hyper');
-    this.stats.luck = 0.08 + 0.02 * lv('luck');
+
+    const relicDmg = this.hasActiveRelic('lens') ? 1.3 : 1;
+    const relicRate = this.hasActiveRelic('forge') ? 1.25 : 1;
+    const relicHull = this.hasActiveRelic('heart') ? 2 : 0;
+    const relicHyper = this.hasActiveRelic('phase') ? 1.0 : 0;
+    const relicMagnet = this.hasActiveRelic('beacon') ? 1.5 : 1;
+    const relicLuck = this.hasActiveRelic('beacon') ? 0.06 : 0;
+
+    this.stats.damage = (1 + 0.25 * lv('cannon')) * relicDmg;
+    this.stats.rate = (1 + 0.08 * lv('rate')) * relicRate;
+    this.stats.accel = 290 * (1 + 0.06 * lv('thrust'));
+    this.stats.maxSpeed = 365 * (1 + 0.06 * lv('thrust'));
+    this.stats.hyperCd = Math.max(0.8, 3.5 - 0.4 * lv('hyper') - relicHyper);
+    this.stats.hyperShield = this.hasActiveRelic('phase') ? 2.2 : 1.4;
+    this.stats.luck = 0.09 + 0.025 * lv('luck') + relicLuck;
+
     const collector = s.equipped.includes('collector') ? droneLevel(s, 'collector') : 0;
-    this.stats.magnet = (70 + 25 * lv('magnet')) * (1 + 0.5 * collector);
-    this.stats.creditMult = 1 + 0.1 * collector;
-    const newMax = 3 + lv('hull');
+    this.stats.magnet = (85 + 25 * lv('magnet')) * (1 + 0.55 * collector) * relicMagnet;
+
+    const sectorRichMult =
+      this.mode === 'expedition' && this.secretSector?.modifier === 'rich' ? 2 : 1;
+    this.stats.creditMult = (1 + 0.12 * collector) * sectorRichMult;
+
+    this.stats.startingLives = this.hasActiveRelic('ark') ? 4 : 3;
+    this.stats.waveHeal = this.hasActiveRelic('forge') ? 2 : 1;
+
+    const newMax = 3 + lv('hull') + relicHull;
     if (newMax !== this.hullMax) {
       this.hull += Math.max(0, newMax - this.hullMax);
       this.hullMax = newMax;
     }
     this.hull = Math.min(this.hull, this.hullMax);
     this.rebuildDrones();
+
+    if (s.equipped.length >= 3) {
+      this.grantAchievement('drone_commander');
+    }
   }
 
   private rebuildDrones(): void {
@@ -348,23 +450,60 @@ export class OrbitGame {
       id,
       level: droneLevel(this.save, id),
       angle: (i / Math.max(1, this.save.equipped.length)) * Math.PI * 2,
-      cd: 1,
+      cd: 0.8,
       x: this.ship.x,
       y: this.ship.y,
     }));
   }
 
+  private grantAchievement(id: string): void {
+    const res = unlockAchievement(this.save, id);
+    if (!res.unlocked && !res.sectorUnlocked) return;
+    const def = ACHIEVEMENTS.find((a) => a.id === id);
+    if (res.unlocked && def) {
+      this.synth.achievement();
+      this.cb.onToast({
+        title: `Conquista · ${def.name}`,
+        subtitle: def.desc,
+        badge: def.badge,
+        color: def.color,
+      });
+    }
+    if (res.sectorUnlocked) {
+      const sec = SECRET_SECTORS.find((s) => s.key === res.sectorUnlocked);
+      if (sec) {
+        this.cb.onToast({
+          title: `Novo Setor Desbloqueado!`,
+          subtitle: `${sec.name} disponível em Expedições`,
+          badge: '★',
+          color: sec.palette.accent,
+        });
+      }
+    }
+    this.cb.onSaveDirty();
+  }
+
   /* ------------------------------ Fundo ------------------------------- */
 
   private applySector(index: number): void {
+    this.secretSector = null;
     this.sectorIdx = clamp(index, 0, SECTORS.length - 1);
     this.sector = SECTORS[this.sectorIdx] as SectorDef;
     clearRockCache();
     this.buildBackground();
   }
 
+  private applySecretSector(sec: SecretSectorDef): void {
+    this.secretSector = sec;
+    this.sectorIdx = 2;
+    this.sector = sec;
+    clearRockCache();
+    this.buildBackground();
+  }
+
   private buildBackground(): void {
-    this.nebula = buildNebula(this.width, this.height, this.sector.palette.nebula, 11 + this.sectorIdx * 31);
+    const seed = this.secretSector ? this.secretSector.id * 17 : 11 + this.sectorIdx * 31;
+    this.nebula = buildNebula(this.width, this.height, this.sector.palette.nebula, seed);
     this.stars = Array.from({ length: 110 }, () => ({
       x: Math.random() * this.width,
       y: Math.random() * this.height,
@@ -381,8 +520,10 @@ export class OrbitGame {
     this.frozen = false;
     this.clearField();
     this.applySector(Math.floor(Math.random() * SECTORS.length));
+    this.refreshStats();
     this.resetShip(true);
     this.spawnAsteroids(6);
+    this.cb.onMusicChange('menu', 0);
   }
 
   public startCampaign(sector: number): void {
@@ -392,17 +533,36 @@ export class OrbitGame {
     this.beginSector(sector);
   }
 
-  /** Reinicia a partir de um checkpoint (início de setor). */
   public beginSector(sector: number): void {
     this.mode = 'campaign';
     this.applySector(sector);
+    this.refreshStats();
+    this.clearField();
+    this.lives = this.stats.startingLives;
+    this.hull = this.hullMax;
+    this.waveIdx = 0;
+    this.resetShip(true);
+    this.frozen = false;
+    this.cb.onMusicChange('sector', sector);
+    this.startCampaignWave();
+  }
+
+  public startExpedition(secretKey: string): void {
+    const sec = SECRET_SECTORS.find((s) => s.key === secretKey);
+    if (!sec) return;
+    this.mode = 'expedition';
+    this.score = 0;
+    this.nextExtraLife = 12000;
+    this.applySecretSector(sec);
+    this.refreshStats();
     this.clearField();
     this.lives = 3;
     this.hull = this.hullMax;
     this.waveIdx = 0;
     this.resetShip(true);
     this.frozen = false;
-    this.startCampaignWave();
+    this.cb.onMusicChange('sector', 5 + SECRET_SECTORS.indexOf(sec));
+    this.startExpeditionWave();
   }
 
   public startFree(): void {
@@ -410,6 +570,7 @@ export class OrbitGame {
     this.score = 0;
     this.nextExtraLife = 12000;
     this.freeWave = 0;
+    this.refreshStats();
     this.lives = 3;
     this.hull = this.hullMax;
     this.clearField();
@@ -418,7 +579,6 @@ export class OrbitGame {
     this.nextFreeWave();
   }
 
-  /** Chamado pela UI depois do diálogo de introdução do chefão. */
   public beginBoss(): void {
     if (this.phase !== 'bossIntro') return;
     const id = this.currentBossId();
@@ -427,12 +587,12 @@ export class OrbitGame {
     this.phase = 'boss';
     this.frozen = false;
     this.synth.bossRoar();
+    this.cb.onMusicChange('boss', this.sectorIdx);
   }
 
-  /** Chamado pela UI depois da loja no modo livre. */
   public continueFree(): void {
     this.frozen = false;
-    this.hull = Math.min(this.hullMax, this.hull + 1);
+    this.hull = Math.min(this.hullMax, this.hull + 2);
     this.nextFreeWave();
   }
 
@@ -442,13 +602,14 @@ export class OrbitGame {
   }
 
   private currentBossId(): BossId | null {
-    if (this.mode === 'campaign') return this.sector.boss;
+    if (this.mode === 'campaign' || this.mode === 'expedition') return this.sector.boss;
     if (this.mode === 'free') return planFreeWave(this.freeWave).boss;
     return null;
   }
 
   private clearField(): void {
     this.shards = [];
+    this.meteorIds.clear();
     this.enemies = [];
     this.mines = [];
     this.bullets = [];
@@ -458,6 +619,9 @@ export class OrbitGame {
     this.rings = [];
     this.spawnQueue = [];
     this.boss = null;
+    this.activeEvent = null;
+    this.pendingEventTimer = -1;
+    this.pendingEventForceCore = null;
     this.powers = { triple: 0, rapid: 0, overdrive: 0 };
     this.shardFlash.clear();
     this.bannerTimer = 0;
@@ -466,7 +630,9 @@ export class OrbitGame {
   private resetShip(shield: boolean): void {
     const s = this.ship;
     s.x = this.width / 2;
-    s.y = this.height / 2;
+    s.y = this.mode === 'expedition' && this.secretSector?.modifier === 'gravity'
+      ? this.height * 0.76
+      : this.height / 2;
     s.vx = 0;
     s.vy = 0;
     s.angle = -Math.PI / 2;
@@ -486,13 +652,25 @@ export class OrbitGame {
     const spec = this.sector.waves[this.waveIdx];
     if (!spec) return;
     this.spawnWave(spec);
+    this.scheduleWaveEvent();
     this.showBanner(`SETOR ${this.sector.id + 1} · ONDA ${this.waveIdx + 1}`);
+  }
+
+  private startExpeditionWave(): void {
+    this.phase = 'wave';
+    const spec = this.sector.waves[this.waveIdx];
+    if (!spec) return;
+    this.spawnWave(spec);
+    this.scheduleWaveEvent();
+    this.showBanner(`${this.sector.name.toUpperCase()} · ONDA ${this.waveIdx + 1}`);
   }
 
   private nextFreeWave(): void {
     this.freeWave += 1;
+    if (this.freeWave >= 10) this.grantAchievement('free_survivor');
     const plan = planFreeWave(this.freeWave);
     this.applySector(plan.sectorIndex);
+    this.refreshStats();
     if (this.freeWave > this.save.free.bestWave) {
       this.save.free.bestWave = this.freeWave;
       this.cb.onSaveDirty();
@@ -505,23 +683,249 @@ export class OrbitGame {
       return;
     }
     this.phase = 'wave';
+    this.cb.onMusicChange('sector', plan.sectorIndex);
     this.spawnWave(plan.spec);
+    this.scheduleWaveEvent();
     this.showBanner(`ONDA ${this.freeWave}`);
   }
 
   private spawnWave(spec: WaveSpec): void {
     this.spawnAsteroids(spec.asteroids);
     this.spawnQueue = [];
-    let at = 0.6;
+    const step = this.secretSector?.modifier === 'swarm' ? 0.28 : 0.5;
+    let at = 0.7;
     for (const [kind, count] of Object.entries(spec.enemies) as [EnemyKind, number][]) {
       for (let i = 0; i < count; i++) {
         this.spawnQueue.push({ kind, at });
-        at += 0.45;
+        at += step;
       }
     }
     this.spawnQueue.sort((a, b) => a.at - b.at);
     this.spawnClock = 0;
     this.synth.waveStart();
+  }
+
+  private scheduleWaveEvent(): void {
+    this.pendingEventForceCore = null;
+    this.pendingEventTimer = -1;
+    if (this.activeEvent) return;
+
+    // Nos setores 1-3 da campanha, a onda 2 traz a cápsula única com Núcleo de Arquivo se ainda não foi coletada.
+    if (
+      this.mode === 'campaign' &&
+      this.sectorIdx <= 2 &&
+      this.waveIdx === 1 &&
+      !hasCampaignCoreSource(this.save, `derelict:${this.sectorIdx}`)
+    ) {
+      this.pendingEventForceCore = `derelict:${this.sectorIdx}`;
+      this.pendingEventTimer = 3.2;
+      return;
+    }
+
+    // Evita evento logo na primeiríssima onda de tutorial do Setor 1.
+    if (this.mode === 'campaign' && this.sectorIdx === 0 && this.waveIdx === 0) return;
+
+    if (Math.random() < 0.55) {
+      this.pendingEventTimer = rand(3.5, 6.5);
+    }
+  }
+
+  private triggerRandomEvent(forceCoreSource: string | null): void {
+    if (this.activeEvent || this.phase !== 'wave') return;
+
+    let kind: RandomEventKind = 'derelict';
+    if (!forceCoreSource) {
+      const pool: RandomEventKind[] = ['derelict', 'beacon', 'meteor_storm', 'anomaly'];
+      // Prioriza levemente eventos que desbloqueiam setores ainda fechados.
+      if (!this.save.unlockedSectors.includes('golden')) pool.push('derelict', 'derelict');
+      if (!this.save.unlockedSectors.includes('hive')) pool.push('beacon', 'beacon');
+      if (!this.save.unlockedSectors.includes('pulsar')) pool.push('meteor_storm', 'meteor_storm');
+      kind = pool[Math.floor(Math.random() * pool.length)] ?? 'derelict';
+    }
+
+    const def = RANDOM_EVENTS[kind];
+    let x = rand(120, this.width - 120);
+    let y = rand(110, this.height - 110);
+    let vx = 0;
+    let vy = 0;
+    let goal = 1;
+
+    if (kind === 'derelict') {
+      const fromLeft = Math.random() < 0.5;
+      x = fromLeft ? 70 : this.width - 70;
+      y = rand(110, this.height - 110);
+      const ang = Math.atan2(this.height / 2 - y, this.width / 2 - x) + rand(-0.25, 0.25);
+      vx = Math.cos(ang) * 24;
+      vy = Math.sin(ang) * 24;
+      goal = 2.4;
+    } else if (kind === 'beacon') {
+      for (let i = 0; i < 8; i++) {
+        const cx = rand(140, this.width - 140);
+        const cy = rand(130, this.height - 130);
+        if (Math.hypot(cx - this.ship.x, cy - this.ship.y) > 150) {
+          x = cx;
+          y = cy;
+          break;
+        }
+      }
+      goal = 4.2;
+    } else if (kind === 'meteor_storm') {
+      goal = def.duration;
+    } else if (kind === 'anomaly') {
+      goal = 1;
+    }
+
+    this.activeEvent = {
+      kind,
+      x,
+      y,
+      vx,
+      vy,
+      ttl: def.duration,
+      maxTtl: def.duration,
+      progress: 0,
+      goal,
+      spawnTick: 0.5,
+      failed: false,
+      coreSourceId: forceCoreSource,
+    };
+
+    this.synth.eventAlert();
+    this.showBanner(`EVENTO · ${def.name.toUpperCase()}`);
+  }
+
+  private updateEvent(dt: number): void {
+    if (this.phase === 'wave' && this.pendingEventTimer > 0) {
+      this.pendingEventTimer -= dt;
+      if (this.pendingEventTimer <= 0) {
+        const src = this.pendingEventForceCore;
+        this.pendingEventForceCore = null;
+        this.triggerRandomEvent(src);
+      }
+    }
+
+    const ev = this.activeEvent;
+    if (!ev) return;
+
+    ev.ttl -= dt;
+    const s = this.ship;
+
+    if (ev.kind === 'derelict') {
+      ev.x = wrapCoord(ev.x + ev.vx * dt, this.width, 40);
+      ev.y = wrapCoord(ev.y + ev.vy * dt, this.height, 40);
+      if (s.alive && Math.hypot(s.x - ev.x, s.y - ev.y) <= 84) {
+        ev.progress += dt;
+        if (Math.random() < dt * 12) {
+          this.synth.tone(720 + ev.progress * 180, 0.03, 'sine', 0.025);
+        }
+        if (ev.progress >= ev.goal) {
+          this.completeEvent(ev);
+          return;
+        }
+      } else {
+        ev.progress = Math.max(0, ev.progress - dt * 0.35);
+      }
+    } else if (ev.kind === 'beacon') {
+      if (s.alive && Math.hypot(s.x - ev.x, s.y - ev.y) <= 100) {
+        ev.progress += dt;
+        if (Math.random() < dt * 10) {
+          this.synth.tone(540 + ev.progress * 110, 0.03, 'triangle', 0.025);
+        }
+        if (ev.progress >= ev.goal) {
+          this.completeEvent(ev);
+          return;
+        }
+      }
+    } else if (ev.kind === 'meteor_storm') {
+      ev.progress = ev.maxTtl - Math.max(0, ev.ttl);
+      ev.spawnTick -= dt;
+      if (ev.spawnTick <= 0 && this.shards.length < 14) {
+        ev.spawnTick = 1.3;
+        const mx = rand(40, this.width - 40);
+        const tier: ShardTier = Math.random() < 0.5 ? 'medium' : 'small';
+        const meteor = createShard(this.uid++, mx, -18, tier, 1.25);
+        const ang = Math.PI / 2 + rand(-0.45, 0.45);
+        const spd = tier === 'small' ? 190 : 145;
+        meteor.vx = Math.cos(ang) * spd;
+        meteor.vy = Math.sin(ang) * spd;
+        this.meteorIds.add(meteor.id);
+        this.shards.push(meteor);
+      }
+      if (ev.ttl <= 0) {
+        if (!ev.failed) this.completeEvent(ev);
+        else this.activeEvent = null;
+        return;
+      }
+    } else if (ev.kind === 'anomaly') {
+      if (s.alive && Math.hypot(s.x - ev.x, s.y - ev.y) <= 40) {
+        ev.progress = 1;
+        this.completeEvent(ev);
+        return;
+      }
+    }
+
+    if (ev.ttl <= 0) {
+      this.activeEvent = null;
+    }
+  }
+
+  private completeEvent(ev: ActiveEvent): void {
+    this.activeEvent = null;
+    this.rings.push({
+      x: ev.x,
+      y: ev.y,
+      r: 12,
+      maxR: 260,
+      life: 0.65,
+      maxLife: 0.65,
+      color: RANDOM_EVENTS[ev.kind].color,
+    });
+    this.burst(ev.x, ev.y, 24, true);
+
+    if (ev.kind === 'derelict') {
+      this.dropLoot(ev.x, ev.y, 45, 1);
+      this.save.eventStats.derelicts += 1;
+      this.popups.push({ x: ev.x, y: ev.y - 18, text: 'CAIXA-PRETA EXTRAÍDA!', life: 1.3 });
+      if (ev.coreSourceId && claimCampaignCore(this.save, ev.coreSourceId)) {
+        this.synth.corePickup();
+        this.popups.push({ x: ev.x, y: ev.y - 36, text: '+1 NÚCLEO DE ARQUIVO ◈', life: 1.7 });
+        this.cb.onToast({
+          title: '+1 Núcleo de Arquivo ◈',
+          subtitle: 'Recurso único recuperado! Use na aba Relíquias da loja.',
+          badge: '◈',
+          color: '#38BDF8',
+        });
+      } else {
+        this.synth.powerup();
+      }
+      this.grantAchievement('first_salvage');
+      if (this.save.eventStats.derelicts >= 3) {
+        this.grantAchievement('salvager');
+      }
+    } else if (ev.kind === 'beacon') {
+      this.dropLoot(ev.x, ev.y, 65, 1);
+      this.ship.shieldTime = Math.max(this.ship.shieldTime, 6);
+      this.powers.overdrive = Math.max(this.powers.overdrive, 8);
+      this.save.eventStats.beacons += 1;
+      this.popups.push({ x: ev.x, y: ev.y - 18, text: 'SINAL DECIFRADO!', life: 1.4 });
+      this.synth.powerup();
+      this.grantAchievement('signal_decoder');
+    } else if (ev.kind === 'meteor_storm') {
+      this.dropLoot(this.ship.x, this.ship.y, 80, 1);
+      this.save.eventStats.storms += 1;
+      this.popups.push({ x: this.ship.x, y: this.ship.y - 24, text: 'TORMENTA SUPERADA!', life: 1.4 });
+      this.synth.powerup();
+      this.grantAchievement('storm_rider');
+    } else if (ev.kind === 'anomaly') {
+      this.dropLoot(ev.x, ev.y, 55, 0.5);
+      this.powers.rapid = Math.max(this.powers.rapid, 9);
+      this.ship.shieldTime = Math.max(this.ship.shieldTime, 4.5);
+      this.triggerNova();
+      this.save.eventStats.anomalies += 1;
+      this.popups.push({ x: ev.x, y: ev.y - 18, text: 'SOBRECARGA DE ALVORADA!', life: 1.4 });
+      this.grantAchievement('void_walker');
+    }
+    this.cb.onSaveDirty();
   }
 
   private showBanner(text: string): void {
@@ -530,12 +934,15 @@ export class OrbitGame {
   }
 
   private spawnAsteroids(count: number): void {
-    const mult = this.mode === 'free' ? 1 + Math.min(0.8, this.freeWave * 0.04) : 1 + this.sectorIdx * 0.08;
+    const mult =
+      this.mode === 'free'
+        ? 1 + Math.min(0.65, this.freeWave * 0.032)
+        : 1 + this.sectorIdx * 0.06;
     for (let i = 0; i < count; i++) {
       let x = Math.random() * this.width;
       let y = Math.random() * this.height;
       let guard = 0;
-      while (Math.hypot(x - this.ship.x, y - this.ship.y) < 190 && guard++ < 30) {
+      while (Math.hypot(x - this.ship.x, y - this.ship.y) < 195 && guard++ < 30) {
         x = Math.random() * this.width;
         y = Math.random() * this.height;
       }
@@ -549,17 +956,39 @@ export class OrbitGame {
     let y = py ?? 0;
     if (px === undefined || py === undefined) {
       const edge = Math.floor(Math.random() * 4);
-      if (edge === 0) { x = rand(0, this.width); y = -20; }
-      else if (edge === 1) { x = rand(0, this.width); y = this.height + 20; }
-      else if (edge === 2) { x = -20; y = rand(0, this.height); }
-      else { x = this.width + 20; y = rand(0, this.height); }
+      if (edge === 0) {
+        x = rand(0, this.width);
+        y = -20;
+      } else if (edge === 1) {
+        x = rand(0, this.width);
+        y = this.height + 20;
+      } else if (edge === 2) {
+        x = -20;
+        y = rand(0, this.height);
+      } else {
+        x = this.width + 20;
+        y = rand(0, this.height);
+      }
     }
-    const hpScale = this.mode === 'free' ? 1 + this.freeWave * 0.06 : 1 + this.sectorIdx * 0.1;
+    const hpScale =
+      this.mode === 'free' ? 1 + this.freeWave * 0.045 : 1 + this.sectorIdx * 0.08;
     const hp = Math.max(1, Math.round(def.hp * hpScale));
     const e: Enemy = {
-      id: this.uid++, kind, x, y, vx: 0, vy: 0, hp, maxHp: hp, r: def.radius,
+      id: this.uid++,
+      kind,
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      hp,
+      maxHp: hp,
+      r: def.radius,
       heading: Math.atan2(this.ship.y - y, this.ship.x - x) + rand(-0.4, 0.4),
-      t: Math.random() * 3, cd: rand(0.8, 2), flash: 0, fade: 1, aux: 0,
+      t: Math.random() * 3,
+      cd: rand(1.0, 2.2),
+      flash: 0,
+      fade: 1,
+      aux: 0,
     };
     this.enemies.push(e);
     return e;
@@ -567,12 +996,34 @@ export class OrbitGame {
 
   private spawnBoss(id: BossId): void {
     const def = BOSS_DEFS[id];
-    const loopMult = this.mode === 'free' ? 1 + this.bossLoop * 0.4 : 1;
+    const loopMult = this.mode === 'free' ? 1 + this.bossLoop * 0.35 : 1;
     const hp = Math.round(def.hp * loopMult);
+    this.activeEvent = null;
+    this.pendingEventTimer = -1;
     this.boss = {
-      id, x: this.width / 2, y: -90, vx: 0, vy: 0, hp, maxHp: hp, r: def.radius,
-      t: 0, flash: 0, intro: 2, phase: 0, state: 'move', stateT: 0, a: 2, b: 5, c: 6,
-      spiral: 0, tx: this.width / 2, ty: this.height * 0.28, alpha: 1, loop: this.bossLoop, count: 0,
+      id,
+      x: this.width / 2,
+      y: -90,
+      vx: 0,
+      vy: 0,
+      hp,
+      maxHp: hp,
+      r: def.radius,
+      t: 0,
+      flash: 0,
+      intro: 2,
+      phase: 0,
+      state: 'move',
+      stateT: 0,
+      a: 2.2,
+      b: 5.2,
+      c: 6.5,
+      spiral: 0,
+      tx: this.width / 2,
+      ty: this.height * 0.28,
+      alpha: 1,
+      loop: this.bossLoop,
+      count: 0,
     };
     this.bullets = this.bullets.filter((b) => b.friendly);
   }
@@ -585,7 +1036,9 @@ export class OrbitGame {
       return;
     }
     const isAttract = this.mode === 'attract';
-    const ctrl = isAttract ? computeAiControls(this.ship, this.shards, this.width, this.height) : this.keys;
+    const ctrl = isAttract
+      ? computeAiControls(this.ship, this.shards, this.width, this.height)
+      : this.keys;
 
     this.shake = Math.max(0, this.shake - dt * 24);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
@@ -601,6 +1054,7 @@ export class OrbitGame {
     for (const e of [...this.enemies]) this.updateEnemy(e, dt);
     this.updateMines(dt);
     if (this.boss) this.updateBoss(this.boss, dt);
+    if (!isAttract) this.updateEvent(dt);
     this.collide(isAttract);
     this.updatePickups(dt);
     this.updateProgress(dt, isAttract);
@@ -608,17 +1062,18 @@ export class OrbitGame {
 
     this.hudTimer -= dt;
     if (this.hudTimer <= 0) {
-      this.hudTimer = 0.1;
+      this.hudTimer = 0.09;
       this.cb.onHud(this.hud());
     }
   }
 
   private hud(): HudState {
     let waveLabel = '';
-    if (this.mode === 'campaign') {
-      waveLabel = this.boss || this.phase === 'bossIntro' || this.phase === 'bossDying'
-        ? 'CHEFÃO'
-        : `Onda ${this.waveIdx + 1}/${this.sector.waves.length}`;
+    if (this.mode === 'campaign' || this.mode === 'expedition') {
+      waveLabel =
+        this.boss || this.phase === 'bossIntro' || this.phase === 'bossDying'
+          ? 'CHEFÃO'
+          : `Onda ${this.waveIdx + 1}/${this.sector.waves.length}`;
     } else if (this.mode === 'free') {
       waveLabel = `Onda ${this.freeWave}`;
     }
@@ -629,10 +1084,28 @@ export class OrbitGame {
     if (this.ship.shieldTime > 0.5 && this.mode !== 'attract') {
       powers.push({ kind: 'shield', left: this.ship.shieldTime });
     }
+
+    let activeEvent: ActiveEventHud | null = null;
+    if (this.activeEvent) {
+      const ev = this.activeEvent;
+      const def = RANDOM_EVENTS[ev.kind];
+      activeEvent = {
+        kind: ev.kind,
+        name: def.name,
+        instruction: def.instruction,
+        color: def.color,
+        progress: clamp(ev.progress / Math.max(0.01, ev.goal), 0, 1),
+        timeLeft: Math.max(0, ev.ttl),
+        hasCore: Boolean(ev.coreSourceId),
+      };
+    }
+
     return {
       mode: this.mode,
       score: this.score,
       credits: this.save.credits,
+      cores: this.save.campaign.cores,
+      showCores: this.mode === 'campaign',
       hull: this.hull,
       hullMax: this.hullMax,
       lives: this.lives,
@@ -640,8 +1113,12 @@ export class OrbitGame {
       waveLabel,
       repair: this.save.repair,
       nova: this.save.nova,
-      hyperReady: this.ship.hyperspaceCooldown <= 0 ? 1 : 1 - this.ship.hyperspaceCooldown / this.stats.hyperCd,
+      hyperReady:
+        this.ship.hyperspaceCooldown <= 0
+          ? 1
+          : 1 - this.ship.hyperspaceCooldown / this.stats.hyperCd,
       powers,
+      activeEvent,
     };
   }
 
@@ -664,8 +1141,8 @@ export class OrbitGame {
     if (s.hyperspaceCooldown > 0) s.hyperspaceCooldown = Math.max(0, s.hyperspaceCooldown - dt);
     if (s.fireCooldown > 0) s.fireCooldown = Math.max(0, s.fireCooldown - dt);
 
-    if (ctrl.left) s.angle -= 4.3 * dt;
-    if (ctrl.right) s.angle += 4.3 * dt;
+    if (ctrl.left) s.angle -= 4.35 * dt;
+    if (ctrl.right) s.angle += 4.35 * dt;
     s.thrusting = ctrl.thrust;
     if (ctrl.thrust) {
       s.vx += Math.cos(s.angle) * this.stats.accel * dt;
@@ -678,6 +1155,19 @@ export class OrbitGame {
         }
       }
     }
+
+    // Poço gravitacional do setor secreto Coração de Pulsar
+    if (this.mode === 'expedition' && this.secretSector?.modifier === 'gravity') {
+      const cx = this.width / 2;
+      const cy = this.height / 2;
+      const dx = cx - s.x;
+      const dy = cy - s.y;
+      const d = Math.max(50, Math.hypot(dx, dy));
+      const pull = 78 * (180 / Math.max(120, d));
+      s.vx += (dx / d) * pull * dt;
+      s.vy += (dy / d) * pull * dt;
+    }
+
     const spd = Math.hypot(s.vx, s.vy);
     if (spd > this.stats.maxSpeed) {
       s.vx = (s.vx / spd) * this.stats.maxSpeed;
@@ -711,14 +1201,25 @@ export class OrbitGame {
       const mx = s.x + Math.cos(s.angle) * (s.radius + 4) + Math.cos(perp) * lateral;
       const my = s.y + Math.sin(s.angle) * (s.radius + 4) + Math.sin(perp) * lateral;
       this.bullets.push({
-        x: mx, y: my, px: mx - Math.cos(a) * 6, py: my - Math.sin(a) * 6,
-        vx: s.vx * 0.3 + Math.cos(a) * w.speed, vy: s.vy * 0.3 + Math.sin(a) * w.speed,
-        ttl: w.ttl, friendly: true, dmg, pierce: w.pierce, homing: w.homing,
-        color: this.powers.overdrive > 0 ? '#F87171' : w.color, r: w.homing ? 5 : 3, hit: [],
+        x: mx,
+        y: my,
+        px: mx - Math.cos(a) * 6,
+        py: my - Math.sin(a) * 6,
+        vx: s.vx * 0.3 + Math.cos(a) * w.speed,
+        vy: s.vy * 0.3 + Math.sin(a) * w.speed,
+        ttl: w.ttl,
+        friendly: true,
+        dmg,
+        pierce: w.pierce,
+        homing: w.homing,
+        color: this.powers.overdrive > 0 ? '#F87171' : w.color,
+        r: w.homing ? 5 : 3,
+        hit: [],
       });
     };
     for (let i = 0; i < w.pellets; i++) {
-      const off = w.pellets > 1 && w.spread > 0 ? -w.spread / 2 + (w.spread * i) / (w.pellets - 1) : 0;
+      const off =
+        w.pellets > 1 && w.spread > 0 ? -w.spread / 2 + (w.spread * i) / (w.pellets - 1) : 0;
       const lat = w.parallel > 0 ? (i - (w.pellets - 1) / 2) * w.parallel : 0;
       spawn(off, lat, w.damage * dmgMul);
     }
@@ -726,8 +1227,8 @@ export class OrbitGame {
       spawn(-0.24, 0, w.damage * dmgMul * 0.7);
       spawn(0.24, 0, w.damage * dmgMul * 0.7);
     }
-    s.vx -= Math.cos(s.angle) * 10;
-    s.vy -= Math.sin(s.angle) * 10;
+    s.vx -= Math.cos(s.angle) * 9;
+    s.vy -= Math.sin(s.angle) * 9;
     s.fireCooldown = w.cooldown / rateMul;
     if (!isAttract) this.synth.laser();
   }
@@ -743,7 +1244,8 @@ export class OrbitGame {
       const cy = rand(60, this.height - 60);
       const safeShards = this.shards.every((sh) => Math.hypot(sh.x - cx, sh.y - cy) > sh.radius + 95);
       const safeEnemies = this.enemies.every((e) => Math.hypot(e.x - cx, e.y - cy) > 110);
-      const safeBoss = !this.boss || Math.hypot(this.boss.x - cx, this.boss.y - cy) > this.boss.r + 110;
+      const safeBoss =
+        !this.boss || Math.hypot(this.boss.x - cx, this.boss.y - cy) > this.boss.r + 110;
       if (safeShards && safeEnemies && safeBoss) {
         bx = cx;
         by = cy;
@@ -754,7 +1256,7 @@ export class OrbitGame {
     s.y = by;
     s.vx *= 0.25;
     s.vy *= 0.25;
-    s.shieldTime = Math.max(s.shieldTime, 1.3);
+    s.shieldTime = Math.max(s.shieldTime, this.stats.hyperShield);
     s.hyperspaceCooldown = Math.max(0.8, this.stats.hyperCd);
     this.burst(s.x, s.y, 14, true);
     if (!isAttract) this.synth.hyperspace();
@@ -788,8 +1290,13 @@ export class OrbitGame {
     this.synth.nova();
     this.shake = 12;
     this.rings.push({
-      x: this.ship.x, y: this.ship.y, r: 10, maxR: Math.hypot(this.width, this.height),
-      life: 0.7, maxLife: 0.7, color: '#F472B6',
+      x: this.ship.x,
+      y: this.ship.y,
+      r: 10,
+      maxR: Math.hypot(this.width, this.height),
+      life: 0.7,
+      maxLife: 0.7,
+      color: '#F472B6',
     });
     this.bullets = this.bullets.filter((b) => b.friendly);
     for (const e of [...this.enemies]) this.damageEnemy(e, 8);
@@ -798,7 +1305,9 @@ export class OrbitGame {
       this.shards = this.shards.filter((x) => x.id !== sh.id);
       this.splitShard(sh, false);
     }
-    if (this.boss && this.boss.intro <= 0) this.damageBoss(this.boss, 12 + this.boss.maxHp * 0.04);
+    if (this.boss && this.boss.intro <= 0) {
+      this.damageBoss(this.boss, 12 + this.boss.maxHp * 0.045);
+    }
   }
 
   /* ------------------------------ Drones ------------------------------ */
@@ -813,16 +1322,27 @@ export class OrbitGame {
       d.y = s.y + Math.sin(a) * 38;
       if (d.cd > 0) d.cd -= dt;
       if (d.id === 'sentinel' && d.cd <= 0 && s.alive && this.mode !== 'attract') {
-        const t = this.nearestTarget(d.x, d.y, 400);
+        const t = this.nearestTarget(d.x, d.y, 420);
         if (t) {
           const ang = Math.atan2(t.y - d.y, t.x - d.x);
           this.bullets.push({
-            x: d.x, y: d.y, px: d.x, py: d.y,
-            vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520, ttl: 0.9, friendly: true,
-            dmg: (0.6 + 0.3 * d.level) * this.stats.damage, pierce: 0, homing: false, color: '#38BDF8', r: 3, hit: [],
+            x: d.x,
+            y: d.y,
+            px: d.x,
+            py: d.y,
+            vx: Math.cos(ang) * 530,
+            vy: Math.sin(ang) * 530,
+            ttl: 0.92,
+            friendly: true,
+            dmg: (0.65 + 0.3 * d.level) * this.stats.damage,
+            pierce: 0,
+            homing: false,
+            color: '#38BDF8',
+            r: 3,
+            hit: [],
           });
-          d.cd = 1.5 - d.level * 0.35;
-          this.synth.tone(900, 0.04, 'square', 0.025);
+          d.cd = 1.45 - d.level * 0.33;
+          this.synth.tone(900, 0.04, 'square', 0.022);
         }
       }
     });
@@ -833,7 +1353,10 @@ export class OrbitGame {
     let bd = range;
     const consider = (tx: number, ty: number): void => {
       const d = Math.hypot(tx - x, ty - y);
-      if (d < bd) { bd = d; best = { x: tx, y: ty }; }
+      if (d < bd) {
+        bd = d;
+        best = { x: tx, y: ty };
+      }
     };
     for (const e of this.enemies) if (e.fade > 0.6) consider(e.x, e.y);
     if (this.boss && this.boss.alpha > 0.6) consider(this.boss.x, this.boss.y);
@@ -843,10 +1366,22 @@ export class OrbitGame {
 
   /* ------------------------------ Projéteis --------------------------- */
 
-  private enemyBullet(x: number, y: number, angle: number, speed: number, r = 4, ttl = 4): void {
+  private enemyBullet(x: number, y: number, angle: number, speed: number, r = 4, ttl = 4.2): void {
     this.bullets.push({
-      x, y, px: x, py: y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, ttl,
-      friendly: false, dmg: 1, pierce: 0, homing: false, color: '#FB7185', r, hit: [],
+      x,
+      y,
+      px: x,
+      py: y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      ttl,
+      friendly: false,
+      dmg: 1,
+      pierce: 0,
+      homing: false,
+      color: '#FB7185',
+      r,
+      hit: [],
     });
   }
 
@@ -873,7 +1408,7 @@ export class OrbitGame {
         if (t) {
           const cur = Math.atan2(b.vy, b.vx);
           const want = Math.atan2(t.y - b.y, t.x - b.x);
-          const na = cur + clamp(normalizeAngleDiff(want, cur), -4 * dt, 4 * dt);
+          const na = cur + clamp(normalizeAngleDiff(want, cur), -4.2 * dt, 4.2 * dt);
           const sp = Math.hypot(b.vx, b.vy);
           b.vx = Math.cos(na) * sp;
           b.vy = Math.sin(na) * sp;
@@ -886,13 +1421,25 @@ export class OrbitGame {
       b.ttl -= dt;
       const out = b.x < -20 || b.x > this.width + 20 || b.y < -20 || b.y > this.height + 20;
       if (b.friendly) {
-        // Projéteis amigos dão a volta na tela.
         let wrapped = false;
-        if (b.x < 0) { b.x += this.width; wrapped = true; }
-        else if (b.x > this.width) { b.x -= this.width; wrapped = true; }
-        if (b.y < 0) { b.y += this.height; wrapped = true; }
-        else if (b.y > this.height) { b.y -= this.height; wrapped = true; }
-        if (wrapped) { b.px = b.x; b.py = b.y; }
+        if (b.x < 0) {
+          b.x += this.width;
+          wrapped = true;
+        } else if (b.x > this.width) {
+          b.x -= this.width;
+          wrapped = true;
+        }
+        if (b.y < 0) {
+          b.y += this.height;
+          wrapped = true;
+        } else if (b.y > this.height) {
+          b.y -= this.height;
+          wrapped = true;
+        }
+        if (wrapped) {
+          b.px = b.x;
+          b.py = b.y;
+        }
       }
       if (b.ttl <= 0 || (!b.friendly && out)) this.bullets.splice(i, 1);
     }
@@ -927,51 +1474,53 @@ export class OrbitGame {
 
     switch (e.kind) {
       case 'scout':
-        turn(0.8);
-        e.heading += Math.sin(e.t * 3) * 0.9 * dt;
+        turn(0.75);
+        e.heading += Math.sin(e.t * 3) * 0.85 * dt;
         break;
       case 'hunter':
-        turn(2);
-        speed = def.speed * (dist > 250 ? 1.1 : 0.9);
+        turn(1.85);
+        speed = def.speed * (dist > 250 ? 1.05 : 0.88);
         break;
       case 'shooter':
         if (e.t % 2.4 < dt) e.heading += rand(-1.2, 1.2);
         if (dist < 170) e.heading = toShip + Math.PI;
         if (e.cd <= 0 && s.alive) {
-          this.fan(e.x, e.y, 1, 0, 230 + this.sectorIdx * 12);
-          e.cd = rand(1.7, 2.4);
+          this.fan(e.x, e.y, 1, 0, 200 + this.sectorIdx * 10);
+          e.cd = rand(1.9, 2.6);
         }
         break;
       case 'minelayer':
         if (e.t % 3 < dt) e.heading += rand(-1, 1);
-        if (e.cd <= 0 && this.mines.length < 8) {
+        if (e.cd <= 0 && this.mines.length < 7) {
           this.mines.push({ id: this.uid++, x: e.x, y: e.y, t: 0, flash: 0 });
-          e.cd = 2.6;
+          e.cd = 2.9;
         }
         break;
       case 'phantom': {
-        // aux: 0 visível, 1 sumindo, 2 reaparecendo
         if (e.aux === 0) {
-          turn(0.9);
+          turn(0.85);
           e.fade = 1;
-          if (e.cd <= 0) { e.aux = 1; e.cd = 0.4; }
+          if (e.cd <= 0) {
+            e.aux = 1;
+            e.cd = 0.45;
+          }
         } else if (e.aux === 1) {
-          e.fade = Math.max(0, e.cd / 0.4);
+          e.fade = Math.max(0, e.cd / 0.45);
           if (e.cd <= 0) {
             const ang = rand(0, Math.PI * 2);
-            const d = rand(200, 320);
+            const d = rand(220, 330);
             e.x = clamp(s.x + Math.cos(ang) * d, 40, this.width - 40);
             e.y = clamp(s.y + Math.sin(ang) * d, 40, this.height - 40);
             e.aux = 2;
-            e.cd = 0.4;
+            e.cd = 0.45;
           }
         } else {
-          e.fade = 1 - Math.max(0, e.cd / 0.4);
+          e.fade = 1 - Math.max(0, e.cd / 0.45);
           if (e.cd <= 0) {
             e.aux = 0;
             e.fade = 1;
-            e.cd = rand(2, 3);
-            this.fan(e.x, e.y, 3, 0.5, 240);
+            e.cd = rand(2.3, 3.2);
+            this.fan(e.x, e.y, 3, 0.55, 205);
           }
         }
         if (e.aux !== 0) speed *= 0.2;
@@ -988,7 +1537,7 @@ export class OrbitGame {
     for (const m of [...this.mines]) {
       m.t += dt;
       if (m.flash > 0) m.flash -= dt;
-      if (m.t > 16) this.mines = this.mines.filter((x) => x.id !== m.id);
+      if (m.t > 15) this.mines = this.mines.filter((x) => x.id !== m.id);
     }
   }
 
@@ -996,7 +1545,7 @@ export class OrbitGame {
     this.mines = this.mines.filter((x) => x.id !== m.id);
     this.burst(m.x, m.y, 10, false);
     this.synth.explosion('small');
-    this.dropLoot(m.x, m.y, 2, 0.02);
+    this.dropLoot(m.x, m.y, 2, 0.03);
   }
 
   /* ------------------------------ Chefões ----------------------------- */
@@ -1017,7 +1566,15 @@ export class OrbitGame {
       b.phase = phase;
       b.flash = 0.4;
       this.bullets = this.bullets.filter((x) => x.friendly);
-      this.rings.push({ x: b.x, y: b.y, r: b.r, maxR: 400, life: 0.8, maxLife: 0.8, color: '#FFFFFF' });
+      this.rings.push({
+        x: b.x,
+        y: b.y,
+        r: b.r,
+        maxR: 400,
+        life: 0.8,
+        maxLife: 0.8,
+        color: '#FFFFFF',
+      });
       this.synth.bossRoar();
       this.shake = 10;
       b.state = 'move';
@@ -1028,78 +1585,103 @@ export class OrbitGame {
     b.c -= dt;
     b.stateT += dt;
     const ph = b.phase;
-    const loopSpeed = 1 + b.loop * 0.15;
+    const loopSpeed = 1 + b.loop * 0.12;
 
     switch (b.id) {
       case 'colosso': {
         if (b.state === 'move') {
-          if (b.vx === 0 && b.vy === 0) { b.vx = 55; b.vy = 40; }
+          if (b.vx === 0 && b.vy === 0) {
+            b.vx = 52;
+            b.vy = 38;
+          }
           b.x += b.vx * dt;
           b.y += b.vy * dt;
           if (b.x < b.r || b.x > this.width - b.r) b.vx *= -1;
           if (b.y < b.r || b.y > this.height * 0.6) b.vy *= -1;
           if (b.a <= 0) {
             b.spiral += 0.3;
-            this.ring(b.x, b.y, [10, 12, 14][ph] ?? 10, 170 * loopSpeed, b.spiral);
-            b.a = [2.6, 2.0, 1.5][ph] ?? 2;
+            this.ring(b.x, b.y, [8, 10, 12][ph] ?? 10, 155 * loopSpeed, b.spiral);
+            b.a = [2.8, 2.2, 1.7][ph] ?? 2.2;
           }
           if (b.c <= 0) {
-            if (this.shards.length < 8) {
-              for (let i = 0; i < 2; i++) this.shards.push(createShard(this.uid++, b.x, b.y, 'medium', 1.1));
+            if (this.shards.length < 7) {
+              for (let i = 0; i < 2; i++) {
+                this.shards.push(createShard(this.uid++, b.x, b.y, 'medium', 1.0));
+              }
             }
-            b.c = [7, 6, 5][ph] ?? 6;
+            b.c = [7.5, 6.5, 5.5][ph] ?? 6.5;
           }
-          if (ph >= 1 && b.b <= 0) { b.state = 'tele'; b.stateT = 0; }
+          if (ph >= 1 && b.b <= 0) {
+            b.state = 'tele';
+            b.stateT = 0;
+          }
         } else if (b.state === 'tele') {
           b.tx = s.x;
           b.ty = s.y;
           b.flash = 0.1;
-          if (b.stateT > 0.8) { b.state = 'charge'; b.stateT = 0; }
+          if (b.stateT > 0.9) {
+            b.state = 'charge';
+            b.stateT = 0;
+          }
         } else {
           const ang = Math.atan2(b.ty - b.y, b.tx - b.x);
-          b.x = clamp(b.x + Math.cos(ang) * 400 * dt, b.r, this.width - b.r);
-          b.y = clamp(b.y + Math.sin(ang) * 400 * dt, b.r, this.height - b.r);
+          b.x = clamp(b.x + Math.cos(ang) * 360 * dt, b.r, this.width - b.r);
+          b.y = clamp(b.y + Math.sin(ang) * 360 * dt, b.r, this.height - b.r);
           if (b.stateT > 0.9) {
             b.state = 'move';
-            b.b = 5;
-            b.vx = b.vx || 55;
+            b.b = 5.5;
+            b.vx = b.vx || 52;
             this.shake = 8;
-            this.ring(b.x, b.y, 12, 190);
+            this.ring(b.x, b.y, 10, 170);
           }
         }
         break;
       }
       case 'ceifeira': {
         if (b.state === 'move') {
-          const ang = b.t * 0.8;
-          const tx = clamp(s.x + Math.cos(ang) * 260, b.r, this.width - b.r);
-          const ty = clamp(s.y + Math.sin(ang) * 220, b.r, this.height - b.r);
+          const ang = b.t * 0.75;
+          const tx = clamp(s.x + Math.cos(ang) * 265, b.r, this.width - b.r);
+          const ty = clamp(s.y + Math.sin(ang) * 225, b.r, this.height - b.r);
           const d = Math.hypot(tx - b.x, ty - b.y) || 1;
-          const sp = Math.min(180 * loopSpeed, d * 2);
+          const sp = Math.min(165 * loopSpeed, d * 2);
           b.x += ((tx - b.x) / d) * sp * dt;
           b.y += ((ty - b.y) / d) * sp * dt;
           if (b.a <= 0) {
-            this.fan(b.x, b.y, [3, 3, 5][ph] ?? 3, 0.5, 250 * loopSpeed);
-            b.a = [1.5, 1.2, 0.9][ph] ?? 1.2;
+            this.fan(b.x, b.y, [3, 3, 5][ph] ?? 3, 0.55, 215 * loopSpeed);
+            b.a = [1.7, 1.4, 1.05][ph] ?? 1.4;
           }
           if (ph >= 1 && b.c <= 0) {
-            if (this.enemies.length < 5) for (let i = 0; i < 2; i++) this.spawnEnemy('hunter', b.x, b.y);
-            b.c = 9;
+            if (this.enemies.length < 4) {
+              for (let i = 0; i < 2; i++) this.spawnEnemy('hunter', b.x, b.y);
+            }
+            b.c = 10;
           }
-          if (b.b <= 0) { b.state = 'tele'; b.stateT = 0; b.count = ph === 2 ? 2 : 1; }
+          if (b.b <= 0) {
+            b.state = 'tele';
+            b.stateT = 0;
+            b.count = ph === 2 ? 2 : 1;
+          }
         } else if (b.state === 'tele') {
           b.tx = s.x;
           b.ty = s.y;
-          if (b.stateT > 0.7) { b.state = 'dash'; b.stateT = 0; }
+          if (b.stateT > 0.85) {
+            b.state = 'dash';
+            b.stateT = 0;
+          }
         } else {
           const ang = Math.atan2(b.ty - b.y, b.tx - b.x);
-          b.x = clamp(b.x + Math.cos(ang) * 800 * dt, b.r, this.width - b.r);
-          b.y = clamp(b.y + Math.sin(ang) * 800 * dt, b.r, this.height - b.r);
-          if (b.stateT > 0.45) {
+          b.x = clamp(b.x + Math.cos(ang) * 650 * dt, b.r, this.width - b.r);
+          b.y = clamp(b.y + Math.sin(ang) * 650 * dt, b.r, this.height - b.r);
+          if (b.stateT > 0.48) {
             b.count -= 1;
-            this.fan(b.x, b.y, 5, 0.9, 260);
-            if (b.count > 0) { b.state = 'tele'; b.stateT = 0; }
-            else { b.state = 'move'; b.b = [5, 4, 3.2][ph] ?? 4; }
+            this.fan(b.x, b.y, 4, 0.85, 220);
+            if (b.count > 0) {
+              b.state = 'tele';
+              b.stateT = 0;
+            } else {
+              b.state = 'move';
+              b.b = [5.4, 4.4, 3.6][ph] ?? 4.4;
+            }
           }
         }
         break;
@@ -1119,38 +1701,54 @@ export class OrbitGame {
             const arms = [1, 2, 3][ph] ?? 1;
             b.spiral += 0.38;
             for (let i = 0; i < arms; i++) {
-              this.enemyBullet(b.x, b.y, b.spiral + (i / arms) * Math.PI * 2, 190 * loopSpeed);
+              this.enemyBullet(b.x, b.y, b.spiral + (i / arms) * Math.PI * 2, 175 * loopSpeed);
             }
-            b.a = 0.11;
+            b.a = 0.135;
             if (Math.floor(b.t * 8) % 3 === 0) this.synth.tone(260, 0.03, 'square', 0.02);
           }
-          if (b.stateT > 4.5) { b.state = 'rest'; b.stateT = 0; b.count = 0; }
+          if (b.stateT > 4.2) {
+            b.state = 'rest';
+            b.stateT = 0;
+            b.count = 0;
+          }
         } else {
           if (b.count === 0) {
             b.count = 1;
-            this.fan(b.x, b.y, 3, 0.6, 260);
-            if (ph >= 1 && this.mines.length < 6) {
+            this.fan(b.x, b.y, 3, 0.6, 225);
+            if (ph >= 1 && this.mines.length < 5) {
               for (let i = 0; i < 2; i++) {
-                this.mines.push({ id: this.uid++, x: b.x + rand(-90, 90), y: b.y + rand(60, 140), t: 0, flash: 0 });
+                this.mines.push({
+                  id: this.uid++,
+                  x: b.x + rand(-90, 90),
+                  y: b.y + rand(60, 140),
+                  t: 0,
+                  flash: 0,
+                });
               }
             }
           }
-          if (b.stateT > 2) { b.state = 'spiral'; b.stateT = 0; }
+          if (b.stateT > 2.3) {
+            b.state = 'spiral';
+            b.stateT = 0;
+          }
         }
         break;
       }
       case 'arquivista': {
-        const interval = [3, 2.4, 1.9][ph] ?? 3;
+        const interval = [3.2, 2.6, 2.1][ph] ?? 3;
         if (b.state === 'move') {
           b.x += Math.sin(b.t * 0.9) * 40 * dt;
           b.alpha = 1;
-          if (b.stateT > interval) { b.state = 'out'; b.stateT = 0; }
+          if (b.stateT > interval) {
+            b.state = 'out';
+            b.stateT = 0;
+          }
         } else if (b.state === 'out') {
-          b.alpha = Math.max(0, 1 - b.stateT / 0.35);
-          if (b.stateT >= 0.35) {
+          b.alpha = Math.max(0, 1 - b.stateT / 0.38);
+          if (b.stateT >= 0.38) {
             let nx = rand(b.r, this.width - b.r);
             let ny = rand(b.r + 20, this.height * 0.55);
-            for (let i = 0; i < 10 && Math.hypot(nx - s.x, ny - s.y) < 220; i++) {
+            for (let i = 0; i < 10 && Math.hypot(nx - s.x, ny - s.y) < 230; i++) {
               nx = rand(b.r, this.width - b.r);
               ny = rand(b.r + 20, this.height * 0.55);
             }
@@ -1160,20 +1758,20 @@ export class OrbitGame {
             b.stateT = 0;
           }
         } else {
-          b.alpha = Math.min(1, b.stateT / 0.35);
-          if (b.stateT >= 0.35) {
+          b.alpha = Math.min(1, b.stateT / 0.38);
+          if (b.stateT >= 0.38) {
             b.alpha = 1;
             b.count += 1;
-            if (ph === 0) this.fan(b.x, b.y, 5, 0.9, 240 * loopSpeed);
+            if (ph === 0) this.fan(b.x, b.y, 4, 0.85, 210 * loopSpeed);
             else if (ph === 1) {
-              this.fan(b.x, b.y, 7, 1.2, 250 * loopSpeed);
+              this.fan(b.x, b.y, 6, 1.15, 215 * loopSpeed);
               if (b.count % 2 === 0 && this.enemies.length < 3) {
                 this.spawnEnemy('phantom', b.x + 60, b.y);
                 this.spawnEnemy('phantom', b.x - 60, b.y);
               }
             } else {
-              this.ring(b.x, b.y, 16, 190 * loopSpeed, rand(0, 1));
-              this.fan(b.x, b.y, 5, 0.8, 270 * loopSpeed);
+              this.ring(b.x, b.y, 14, 175 * loopSpeed, rand(0, 1));
+              this.fan(b.x, b.y, 4, 0.75, 230 * loopSpeed);
             }
             b.state = 'move';
             b.stateT = 0;
@@ -1189,41 +1787,46 @@ export class OrbitGame {
           b.y += (gy - b.y) * Math.min(1, dt * 1.5);
         }
         if (ph === 2) {
-          // Colapso: a gravidade puxa a nave para o horizonte.
           const dx = b.x - s.x;
           const dy = b.y - s.y;
           const d = Math.hypot(dx, dy) || 1;
-          s.vx += (dx / d) * 80 * dt;
-          s.vy += (dy / d) * 80 * dt;
+          s.vx += (dx / d) * 68 * dt;
+          s.vy += (dy / d) * 68 * dt;
         }
         if (b.a <= 0) {
-          b.spiral += 0.5;
-          this.ring(b.x, b.y, [14, 16, 20][ph] ?? 14, 180 * loopSpeed, b.spiral);
-          if (ph >= 1) this.fan(b.x, b.y, 3, 0.5, 270 * loopSpeed);
-          b.a = [2.2, 1.7, 1.3][ph] ?? 2;
+          b.spiral += 0.48;
+          this.ring(b.x, b.y, [12, 14, 16][ph] ?? 12, 168 * loopSpeed, b.spiral);
+          if (ph >= 1) this.fan(b.x, b.y, 3, 0.5, 230 * loopSpeed);
+          b.a = [2.4, 1.9, 1.5][ph] ?? 2;
         }
         if (ph >= 1) {
-          if (b.state === 'move' && b.b <= 0) { b.state = 'tele'; b.stateT = 0; }
+          if (b.state === 'move' && b.b <= 0) {
+            b.state = 'tele';
+            b.stateT = 0;
+          }
           if (b.state === 'tele') {
             b.tx = s.x;
             b.ty = s.y;
-            if (b.stateT > 0.7) { b.state = 'dash'; b.stateT = 0; }
+            if (b.stateT > 0.85) {
+              b.state = 'dash';
+              b.stateT = 0;
+            }
           } else if (b.state === 'dash') {
             const ang = Math.atan2(b.ty - b.y, b.tx - b.x);
-            b.x = clamp(b.x + Math.cos(ang) * 760 * dt, b.r, this.width - b.r);
-            b.y = clamp(b.y + Math.sin(ang) * 760 * dt, b.r, this.height - b.r);
+            b.x = clamp(b.x + Math.cos(ang) * 640 * dt, b.r, this.width - b.r);
+            b.y = clamp(b.y + Math.sin(ang) * 640 * dt, b.r, this.height - b.r);
             if (b.stateT > 0.5) {
               b.state = 'move';
-              b.b = ph === 2 ? 3.5 : 6;
-              this.ring(b.x, b.y, 16, 200, rand(0, 1));
+              b.b = ph === 2 ? 4.2 : 6.5;
+              this.ring(b.x, b.y, 12, 180, rand(0, 1));
             }
           }
           if (b.c <= 0) {
-            if (this.enemies.length < 4) {
+            if (this.enemies.length < 3) {
               this.spawnEnemy('phantom', b.x + 80, b.y);
               if (ph === 2) this.spawnEnemy('hunter', b.x - 80, b.y);
             }
-            b.c = ph === 2 ? 7 : 10;
+            b.c = ph === 2 ? 8.5 : 11;
           }
         }
         break;
@@ -1267,6 +1870,7 @@ export class OrbitGame {
     const def = BOSS_DEFS[b.id];
     this.addScore(def.points, b.x, b.y);
     if (!this.save.bosses.includes(b.id)) this.save.bosses.push(b.id);
+    if (b.id === 'colosso') this.grantAchievement('first_boss');
   }
 
   private addScore(points: number, x: number, y: number): void {
@@ -1290,7 +1894,15 @@ export class OrbitGame {
       total -= value;
       const a = rand(0, Math.PI * 2);
       const sp = rand(30, 120);
-      this.pickups.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, kind: 'credit', value, ttl: 14 });
+      this.pickups.push({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        kind: 'credit',
+        value,
+        ttl: 17,
+      });
     }
     if (Math.random() < powerChance) this.dropPower(x, y);
   }
@@ -1301,23 +1913,47 @@ export class OrbitGame {
     let kind: PowerKind = 'triple';
     for (const [k, w] of POWER_WEIGHTS) {
       roll -= w;
-      if (roll <= 0) { kind = k; break; }
+      if (roll <= 0) {
+        kind = k;
+        break;
+      }
     }
-    this.pickups.push({ x, y, vx: rand(-40, 40), vy: rand(-40, 40), kind, value: 0, ttl: 12 });
+    this.pickups.push({ x, y, vx: rand(-38, 38), vy: rand(-38, 38), kind, value: 0, ttl: 15 });
   }
 
   private splitShard(shard: OrbitShard, silent: boolean): void {
+    const wasMeteor = this.meteorIds.delete(shard.id);
     const pts = getShardPoints(shard.tier);
     if (!silent) {
       this.addScore(pts, shard.x, shard.y);
       this.synth.explosion(shard.tier);
-      this.dropLoot(shard.x, shard.y, shard.tier === 'small' ? (Math.random() < 0.5 ? 1 : 0) : shard.tier === 'medium' ? 1 : 2, 0.025);
+      const baseCred = wasMeteor
+        ? 4
+        : shard.tier === 'small'
+          ? Math.random() < 0.55
+            ? 1
+            : 0
+          : shard.tier === 'medium'
+            ? 1
+            : 2;
+      this.dropLoot(shard.x, shard.y, baseCred, wasMeteor ? 0.08 : 0.03);
     }
-    this.shake = Math.min(12, this.shake + (shard.tier === 'large' ? 5 : shard.tier === 'medium' ? 3 : 1.5));
-    this.burst(shard.x, shard.y, shard.tier === 'large' ? 18 : shard.tier === 'medium' ? 12 : 8, shard.tier === 'small');
-    const next: ShardTier | null = shard.tier === 'large' ? 'medium' : shard.tier === 'medium' ? 'small' : null;
+    this.shake = Math.min(
+      12,
+      this.shake + (shard.tier === 'large' ? 5 : shard.tier === 'medium' ? 3 : 1.5),
+    );
+    this.burst(
+      shard.x,
+      shard.y,
+      shard.tier === 'large' ? 18 : shard.tier === 'medium' ? 12 : 8,
+      shard.tier === 'small' || wasMeteor,
+    );
+    if (wasMeteor) return; // Meteoros da tormenta se estilhaçam direto em ouro.
+
+    const next: ShardTier | null =
+      shard.tier === 'large' ? 'medium' : shard.tier === 'medium' ? 'small' : null;
     if (next) {
-      const mult = 1 + Math.min(0.85, this.sectorIdx * 0.1);
+      const mult = 1 + Math.min(0.7, this.sectorIdx * 0.08);
       this.shards.push(createShard(this.uid++, shard.x, shard.y, next, mult));
       this.shards.push(createShard(this.uid++, shard.x, shard.y, next, mult));
     }
@@ -1326,7 +1962,6 @@ export class OrbitGame {
   private collide(isAttract: boolean): void {
     const s = this.ship;
 
-    // Projéteis amigos
     for (let bi = this.bullets.length - 1; bi >= 0; bi--) {
       const b = this.bullets[bi];
       if (!b || !b.friendly) continue;
@@ -1335,7 +1970,10 @@ export class OrbitGame {
         if (b.hit.includes(id)) return false;
         b.hit.push(id);
         hitFn();
-        if (b.pierce > 0) { b.pierce -= 1; return false; }
+        if (b.pierce > 0) {
+          b.pierce -= 1;
+          return false;
+        }
         consumed = true;
         return true;
       };
@@ -1379,33 +2017,34 @@ export class OrbitGame {
       return;
     }
 
-    // Projéteis inimigos
     for (let bi = this.bullets.length - 1; bi >= 0; bi--) {
       const b = this.bullets[bi];
       if (!b || b.friendly) continue;
       let blocked = false;
       for (const d of this.drones) {
         if (d.id !== 'aegis' || d.cd > 0) continue;
-        if (Math.hypot(b.x - d.x, b.y - d.y) < 14) {
-          d.cd = 5 - d.level * 1.4;
+        if (Math.hypot(b.x - d.x, b.y - d.y) < 16) {
+          d.cd = 4.8 - d.level * 1.3;
           this.burst(b.x, b.y, 6, true);
           this.synth.shieldHit();
           blocked = true;
           break;
         }
       }
-      if (blocked) { this.bullets.splice(bi, 1); continue; }
-      if (Math.hypot(b.x - s.x, b.y - s.y) < s.radius * 0.8 + b.r) {
+      if (blocked) {
+        this.bullets.splice(bi, 1);
+        continue;
+      }
+      if (Math.hypot(b.x - s.x, b.y - s.y) < s.radius * 0.78 + b.r) {
         this.bullets.splice(bi, 1);
         this.hitShip(1, b.x, b.y);
         if (!s.alive) return;
       }
     }
 
-    // Asteroides
     for (const sh of [...this.shards]) {
       const dist = Math.hypot(sh.x - s.x, sh.y - s.y);
-      const hitR = (s.shieldTime > 0 ? s.radius + 9 : s.radius * 0.82) + sh.radius * 0.85;
+      const hitR = (s.shieldTime > 0 ? s.radius + 9 : s.radius * 0.8) + sh.radius * 0.84;
       if (dist < hitR) {
         if (s.shieldTime > 0) {
           this.shieldBounce(sh.x, sh.y, dist);
@@ -1420,11 +2059,10 @@ export class OrbitGame {
       }
     }
 
-    // Inimigos
     for (const e of [...this.enemies]) {
       if (e.fade < 0.6) continue;
       const dist = Math.hypot(e.x - s.x, e.y - s.y);
-      if (dist < e.r + s.radius * 0.8) {
+      if (dist < e.r + s.radius * 0.78) {
         if (s.shieldTime > 0) {
           this.shieldBounce(e.x, e.y, dist);
           this.damageEnemy(e, 2);
@@ -1436,10 +2074,9 @@ export class OrbitGame {
       }
     }
 
-    // Minas armadas
     for (const m of [...this.mines]) {
-      if (m.t < 0.8) continue;
-      if (Math.hypot(m.x - s.x, m.y - s.y) < 22 + s.radius * 0.6) {
+      if (m.t < 1.0) continue;
+      if (Math.hypot(m.x - s.x, m.y - s.y) < 21 + s.radius * 0.6) {
         this.destroyMine(m);
         if (s.shieldTime > 0) s.shieldTime = Math.max(0, s.shieldTime - 1.2);
         else this.hitShip(1, m.x, m.y);
@@ -1447,11 +2084,10 @@ export class OrbitGame {
       }
     }
 
-    // Chefão
     const bs = this.boss;
     if (bs && bs.alpha > 0.6 && this.phase === 'boss' && bs.intro <= 0) {
       const dist = Math.hypot(bs.x - s.x, bs.y - s.y);
-      if (dist < bs.r * 0.85 + s.radius * 0.8) {
+      if (dist < bs.r * 0.84 + s.radius * 0.78) {
         if (s.shieldTime > 0) this.shieldBounce(bs.x, bs.y, dist, 1.6);
         else if (s.invulnTime <= 0) this.hitShip(1, bs.x, bs.y);
       }
@@ -1476,7 +2112,7 @@ export class OrbitGame {
     const ny = (oy - s.y) / (dist || 1);
     s.vx -= nx * 150 * force;
     s.vy -= ny * 150 * force;
-    s.shieldTime = Math.max(0, s.shieldTime - 1.1);
+    s.shieldTime = Math.max(0, s.shieldTime - 1.0);
     this.synth.shieldHit();
   }
 
@@ -1490,7 +2126,7 @@ export class OrbitGame {
       return;
     }
     this.hull -= dmg;
-    s.invulnTime = 1.3;
+    s.invulnTime = 1.45;
     this.hurtFlash = 0.25;
     this.shake = 11;
     this.synth.hurt();
@@ -1503,6 +2139,9 @@ export class OrbitGame {
 
   private killShip(): void {
     const s = this.ship;
+    if (this.activeEvent?.kind === 'meteor_storm') {
+      this.activeEvent.failed = true;
+    }
     this.burst(s.x, s.y, 30, true);
     this.shake = 14;
     s.alive = false;
@@ -1512,7 +2151,19 @@ export class OrbitGame {
     if (this.lives <= 0) {
       this.phase = 'over';
       this.frozen = true;
-      this.cb.onGameOver({ score: this.score, wave: this.mode === 'free' ? this.freeWave : this.sectorIdx + 1, mode: this.mode });
+      const label =
+        this.mode === 'free'
+          ? `Onda ${this.freeWave}`
+          : this.mode === 'expedition'
+            ? this.sector.name
+            : `Setor ${this.sectorIdx + 1}`;
+      this.cb.onMusicChange('menu', 0);
+      this.cb.onGameOver({
+        score: this.score,
+        wave: this.mode === 'free' ? this.freeWave : this.sectorIdx + 1,
+        mode: this.mode,
+        label,
+      });
       this.cb.onSaveDirty();
     } else {
       s.respawnTimer = 1.6;
@@ -1530,8 +2181,8 @@ export class OrbitGame {
       const dx = s.x - p.x;
       const dy = s.y - p.y;
       const d = Math.hypot(dx, dy) || 1;
-      if (s.alive && d < this.stats.magnet * (p.kind === 'credit' ? 1 : 0.7)) {
-        const pull = 420 * (1 - d / (this.stats.magnet + 1)) + 120;
+      if (s.alive && d < this.stats.magnet * (p.kind === 'credit' ? 1 : 0.75)) {
+        const pull = 440 * (1 - d / (this.stats.magnet + 1)) + 130;
         p.vx += (dx / d) * pull * dt * 4;
         p.vy += (dy / d) * pull * dt * 4;
       }
@@ -1539,7 +2190,7 @@ export class OrbitGame {
       p.vy *= Math.pow(0.5, dt);
       p.x = wrapCoord(p.x + p.vx * dt, this.width, 8);
       p.y = wrapCoord(p.y + p.vy * dt, this.height, 8);
-      if (s.alive && d < s.radius + 12) {
+      if (s.alive && d < s.radius + 14) {
         this.collectPickup(p);
         this.pickups.splice(i, 1);
       } else if (p.ttl <= 0) {
@@ -1608,15 +2259,19 @@ export class OrbitGame {
   }
 
   private waveCleared(): void {
-    if (this.mode === 'campaign') {
+    this.hull = Math.min(this.hullMax, this.hull + this.stats.waveHeal);
+    this.ship.shieldTime = Math.max(this.ship.shieldTime, 1.5);
+
+    if (this.mode === 'campaign' || this.mode === 'expedition') {
       this.waveIdx += 1;
       if (this.waveIdx < this.sector.waves.length) {
         this.dropPower(this.ship.x + rand(-60, 60), this.ship.y + rand(-60, -20));
-        this.startCampaignWave();
+        if (this.mode === 'campaign') this.startCampaignWave();
+        else this.startExpeditionWave();
       } else {
         this.phase = 'bossIntro';
         this.frozen = true;
-        this.cb.onBossIntro(this.sector.boss, 'campaign');
+        this.cb.onBossIntro(this.sector.boss, this.mode);
       }
     } else {
       this.dropPower(this.ship.x + rand(-60, 60), this.ship.y + rand(-60, -20));
@@ -1631,15 +2286,42 @@ export class OrbitGame {
     this.dropLoot(b.x, b.y, def.credits * (1 + b.loop * 0.3), 1);
     this.dropPower(b.x + 30, b.y);
     this.dropPower(b.x - 30, b.y);
+
+    // Na campanha, os chefões dos setores 1-4 concedem 1 Núcleo de Arquivo não renovável.
+    if (this.mode === 'campaign' && this.sectorIdx < 4) {
+      if (claimCampaignCore(this.save, `boss:${this.sectorIdx}`)) {
+        this.synth.corePickup();
+        this.popups.push({ x: b.x, y: b.y - 26, text: '+1 NÚCLEO DE ARQUIVO ◈', life: 2.0 });
+        this.cb.onToast({
+          title: '+1 Núcleo de Arquivo ◈',
+          subtitle: `Fragmento extraído de ${def.name} (não renovável).`,
+          badge: '◈',
+          color: '#38BDF8',
+        });
+      }
+    }
+
     this.boss = null;
     this.phase = 'cleared';
     this.cb.onSaveDirty();
-    // Dá tempo para recolher o saque antes de abrir a loja/diálogo.
+
     window.setTimeout(() => {
       if (this.phase !== 'cleared') return;
       this.frozen = true;
-      if (this.mode === 'campaign') this.cb.onSectorClear(this.sectorIdx);
-      else this.cb.onFreeBossCleared(this.freeWave);
+      if (this.mode === 'campaign') {
+        this.cb.onSectorClear(this.sectorIdx);
+      } else if (this.mode === 'expedition' && this.secretSector) {
+        const sec = this.secretSector;
+        this.save.credits += sec.reward;
+        if (!this.save.clearedSectors.includes(sec.key)) {
+          this.save.clearedSectors.push(sec.key);
+        }
+        this.grantAchievement('secret_conqueror');
+        this.cb.onSaveDirty();
+        this.cb.onExpeditionClear(sec, sec.reward);
+      } else {
+        this.cb.onFreeBossCleared(this.freeWave);
+      }
     }, 3200);
   }
 
@@ -1651,8 +2333,15 @@ export class OrbitGame {
       const spd = 45 + Math.random() * 190;
       const maxLife = 0.28 + Math.random() * 0.45;
       this.particles.push({
-        x, y, vx: Math.cos(dir) * spd, vy: Math.sin(dir) * spd, life: maxLife, maxLife,
-        accent: accent || Math.random() < 0.35, length: 3 + Math.random() * 3, angle: dir,
+        x,
+        y,
+        vx: Math.cos(dir) * spd,
+        vy: Math.sin(dir) * spd,
+        life: maxLife,
+        maxLife,
+        accent: accent || Math.random() < 0.35,
+        length: 3 + Math.random() * 3,
+        angle: dir,
       });
     }
     if (this.particles.length > 600) this.particles.splice(0, this.particles.length - 600);
@@ -1680,7 +2369,7 @@ export class OrbitGame {
       const r = this.rings[i];
       if (!r) continue;
       r.life -= dt;
-      r.r += ((r.maxR - r.r) * dt) / Math.max(0.05, r.life + 0.2) * 1.2;
+      r.r += (((r.maxR - r.r) * dt) / Math.max(0.05, r.life + 0.2)) * 1.2;
       if (r.life <= 0) this.rings.splice(i, 1);
     }
     this.shake = Math.max(0, this.shake - dt * 4);
@@ -1698,9 +2387,13 @@ export class OrbitGame {
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, W, H);
     if (this.nebula) {
-      const ox = ((this.camX * 0.3) % W + W) % W;
-      const oy = ((this.camY * 0.3) % H + H) % H;
-      for (const dx of [-W, 0]) for (const dy of [-H, 0]) ctx.drawImage(this.nebula, Math.round(ox + dx), Math.round(oy + dy));
+      const ox = (((this.camX * 0.3) % W) + W) % W;
+      const oy = (((this.camY * 0.3) % H) + H) % H;
+      for (const dx of [-W, 0]) {
+        for (const dy of [-H, 0]) {
+          ctx.drawImage(this.nebula, Math.round(ox + dx), Math.round(oy + dy));
+        }
+      }
     }
     const now = performance.now() / 1000;
     ctx.fillStyle = pal.star;
@@ -1714,7 +2407,17 @@ export class OrbitGame {
     ctx.globalAlpha = 1;
 
     ctx.save();
-    if (this.shake > 0.2) ctx.translate((Math.random() - 0.5) * this.shake * 1.6, (Math.random() - 0.5) * this.shake * 1.6);
+    if (this.shake > 0.2) {
+      ctx.translate(
+        (Math.random() - 0.5) * this.shake * 1.6,
+        (Math.random() - 0.5) * this.shake * 1.6,
+      );
+    }
+
+    // Estrela Pulsar central no setor Coração de Pulsar
+    if (this.mode === 'expedition' && this.secretSector?.modifier === 'gravity') {
+      this.renderPulsarCore(ctx, now);
+    }
 
     for (const r of this.rings) {
       ctx.globalAlpha = Math.max(0, r.life / r.maxLife) * 0.8;
@@ -1726,14 +2429,34 @@ export class OrbitGame {
     }
     ctx.globalAlpha = 1;
 
+    if (this.activeEvent) this.renderActiveEvent(ctx, this.activeEvent, now);
+
     this.renderPickups(ctx, now);
     for (const sh of this.shards) {
       const flash = this.shardFlash.has(sh.id);
-      drawSprite(ctx, getRockSprite(sh.id, sh.radius, sh.vertices, pal.rock, flash), sh.x, sh.y, ROCK_CELL, sh.angle);
+      const colors: [string, string, string] = this.meteorIds.has(sh.id)
+        ? ['#92400E', '#F59E0B', '#FEF3C7']
+        : pal.rock;
+      drawSprite(
+        ctx,
+        getRockSprite(sh.id, sh.radius, sh.vertices, colors, flash),
+        sh.x,
+        sh.y,
+        ROCK_CELL,
+        sh.angle,
+      );
     }
     for (const m of this.mines) {
-      const armed = m.t >= 0.8;
-      drawSprite(ctx, getSprite('mine'), m.x, m.y, 3, m.t * 1.5, armed ? 1 : 0.5 + 0.5 * Math.sin(m.t * 20));
+      const armed = m.t >= 1.0;
+      drawSprite(
+        ctx,
+        getSprite('mine'),
+        m.x,
+        m.y,
+        3,
+        m.t * 1.5,
+        armed ? 1 : 0.5 + 0.5 * Math.sin(m.t * 20),
+      );
       if (armed && Math.floor(m.t * 3) % 2 === 0) {
         ctx.fillStyle = '#FACC15';
         ctx.fillRect(Math.round(m.x) - 2, Math.round(m.y) - 2, 4, 4);
@@ -1742,12 +2465,25 @@ export class OrbitGame {
     for (const e of this.enemies) {
       const sprite = getSprite(e.kind, e.flash > 0);
       const angle = e.kind === 'shooter' || e.kind === 'minelayer' ? 0 : e.heading;
-      drawSprite(ctx, sprite, e.x, e.y, 3, angle, e.kind === 'phantom' ? 0.15 + 0.85 * e.fade : 1);
+      drawSprite(
+        ctx,
+        sprite,
+        e.x,
+        e.y,
+        3,
+        angle,
+        e.kind === 'phantom' ? 0.15 + 0.85 * e.fade : 1,
+      );
       if (e.maxHp > 3 && e.hp < e.maxHp) {
         ctx.fillStyle = '#1E293B';
         ctx.fillRect(Math.round(e.x) - 14, Math.round(e.y) - e.r - 8, 28, 3);
         ctx.fillStyle = '#F87171';
-        ctx.fillRect(Math.round(e.x) - 14, Math.round(e.y) - e.r - 8, Math.round(28 * (e.hp / e.maxHp)), 3);
+        ctx.fillRect(
+          Math.round(e.x) - 14,
+          Math.round(e.y) - e.r - 8,
+          Math.round(28 * (e.hp / e.maxHp)),
+          3,
+        );
       }
     }
     if (this.boss) this.renderBoss(ctx, this.boss);
@@ -1779,6 +2515,62 @@ export class OrbitGame {
       ctx.fillRect(W - 6, 0, 6, H);
     }
     this.renderOverlayText(ctx);
+  }
+
+  private renderPulsarCore(ctx: CanvasRenderingContext2D, now: number): void {
+    const cx = this.width / 2;
+    const cy = this.height / 2;
+    for (let i = 1; i <= 3; i++) {
+      const r = 36 * i + ((now * 28) % 36);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.22 - i * 0.05})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    drawSprite(ctx, getSprite('core'), cx, cy, 4, now * 1.6, 0.85);
+  }
+
+  private renderActiveEvent(ctx: CanvasRenderingContext2D, ev: ActiveEvent, now: number): void {
+    const def = RANDOM_EVENTS[ev.kind];
+    if (ev.kind === 'meteor_storm') return;
+
+    const pulse = 0.45 + 0.3 * Math.sin(now * 5);
+    const radius = ev.kind === 'derelict' ? 84 : ev.kind === 'beacon' ? 100 : 38;
+
+    ctx.save();
+    ctx.strokeStyle = def.color;
+    ctx.globalAlpha = pulse;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.arc(ev.x, ev.y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+
+    if (ev.kind === 'derelict') {
+      drawSprite(ctx, getSprite('derelict'), ev.x, ev.y, 3, now * 0.6);
+      if (ev.coreSourceId) {
+        drawSprite(ctx, getSprite('core'), ev.x, ev.y - 24, 2, now * 2);
+      }
+    } else if (ev.kind === 'beacon') {
+      drawSprite(ctx, getSprite('beacon'), ev.x, ev.y, 3, 0);
+    } else if (ev.kind === 'anomaly') {
+      drawSprite(ctx, getSprite('anomaly'), ev.x, ev.y, 4, -now * 2.5);
+    }
+
+    if (ev.goal > 1) {
+      const ratio = clamp(ev.progress / ev.goal, 0, 1);
+      const bw = 54;
+      const bx = Math.round(ev.x - bw / 2);
+      const by = Math.round(ev.y + 26);
+      ctx.fillStyle = '#0B0D1A';
+      ctx.fillRect(bx - 1, by - 1, bw + 2, 7);
+      ctx.fillStyle = def.color;
+      ctx.fillRect(bx, by, Math.round(bw * ratio), 5);
+    }
+    ctx.restore();
   }
 
   private renderPickups(ctx: CanvasRenderingContext2D, now: number): void {
@@ -1835,7 +2627,15 @@ export class OrbitGame {
 
   private renderShip(ctx: CanvasRenderingContext2D): void {
     for (const d of this.drones) {
-      drawSprite(ctx, getSprite(`drone-${d.id}`), d.x, d.y, 2, 0, d.id === 'aegis' && d.cd > 0 ? 0.35 : 1);
+      drawSprite(
+        ctx,
+        getSprite(`drone-${d.id}`),
+        d.x,
+        d.y,
+        2,
+        0,
+        d.id === 'aegis' && d.cd > 0 ? 0.35 : 1,
+      );
       if (d.id === 'collector') {
         ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
         ctx.fillRect(Math.round(d.x) - 1, Math.round(d.y) - 1, 2, 2);
@@ -1878,7 +2678,7 @@ export class OrbitGame {
     if (b.id === 'alvorada') angle = Math.sin(b.t) * 0.08;
     drawSprite(ctx, getSprite(b.id, flash), b.x, b.y, scale, angle, alpha);
     if (b.state === 'tele') {
-      ctx.strokeStyle = 'rgba(248, 113, 113, 0.5)';
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.55)';
       ctx.lineWidth = 2;
       ctx.setLineDash([10, 8]);
       ctx.beginPath();
@@ -1914,7 +2714,9 @@ export class OrbitGame {
       ctx.fillStyle = b.phase === 2 ? '#F87171' : b.phase === 1 ? '#FB923C' : '#818CF8';
       ctx.fillRect(x, 41, Math.round(w * Math.max(0, b.hp / b.maxHp)), 8);
       ctx.fillStyle = '#0B0D1A';
-      for (const frac of [0.33, 0.66]) ctx.fillRect(Math.round(x + w * frac) - 1, 41, 2, 8);
+      for (const frac of [0.33, 0.66]) {
+        ctx.fillRect(Math.round(x + w * frac) - 1, 41, 2, 8);
+      }
     }
     if (this.bannerTimer > 0 && this.mode !== 'attract') {
       ctx.font = '800 18px "JetBrains Mono Variable", monospace';
@@ -1922,7 +2724,9 @@ export class OrbitGame {
       ctx.fillText(this.bannerText, W / 2, 90);
       ctx.font = '600 11px "JetBrains Mono Variable", monospace';
       ctx.fillStyle = `rgba(165, 180, 252, ${Math.min(1, this.bannerTimer)})`;
-      if (this.mode === 'campaign') ctx.fillText(this.sector.name.toUpperCase(), W / 2, 110);
+      if (this.mode === 'campaign' || this.mode === 'expedition') {
+        ctx.fillText(this.sector.name.toUpperCase(), W / 2, 110);
+      }
     }
   }
 }

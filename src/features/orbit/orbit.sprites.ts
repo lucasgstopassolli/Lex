@@ -77,6 +77,41 @@ const MINE = mirrorV(['...r...', '.r.r.r.', '..rkr..', 'rrkykrr']);
 
 const DRONE_BASE = mirrorV(['...X...', '.XXwXX.', 'XwwkwwX']);
 
+const DERELICT = mirrorV([
+  '..ssseee..',
+  '.seeecces.',
+  'seedcwwces',
+  'seedcwwces',
+]);
+
+const BEACON = mirrorH([
+  '....yy',
+  '...ywy',
+  '..yccy',
+  '.ycwwc',
+  '.ycccy',
+  '..ydy.',
+  '..ydy.',
+  '.ydddy',
+  'yyyyyy',
+]);
+
+const CORE_CRYSTAL = mirrorV([
+  '....c....',
+  '...cwc...',
+  '..cwwwc..',
+  '.ccwwwcc.',
+  'cwwlllwwc',
+]);
+
+const ANOMALY_RIFT = mirrorV([
+  '...ppp...',
+  '..plwlp..',
+  '.plwwwlp.',
+  'plwwkwwlp',
+  'pwwkkkwwp',
+]);
+
 const BOSS_COLOSSO = mirrorH([
   '....ssseeeee',
   '..sseeeeeeee',
@@ -186,6 +221,10 @@ const SPRITE_ROWS: Record<string, Rows> = {
   'drone-sentinel': recolor(DRONE_BASE, 'X', 'c'),
   'drone-aegis': recolor(DRONE_BASE, 'X', 'b'),
   'drone-collector': recolor(DRONE_BASE, 'X', 'y'),
+  derelict: DERELICT,
+  beacon: BEACON,
+  core: CORE_CRYSTAL,
+  anomaly: ANOMALY_RIFT,
   colosso: BOSS_COLOSSO,
   ceifeira: BOSS_CEIFEIRA,
   sentinela: BOSS_SENTINELA,
